@@ -1,0 +1,1124 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs,array,tabularx}
+\usepackage{xcolor,listings,url}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+% ============================================================================
+% AUTHOR & REPOSITORY METADATA
+% ============================================================================
+\newcommand{\PaperAuthorName}{Yanze Zhang}
+\newcommand{\PaperAuthorAffiliation}{Shenzhen University}
+\newcommand{\PaperAuthorEmail}{LittleTina098@163.com}
+\newcommand{\GithubRepoURL}{https://github.com/XuJiuqingOfficial/math}
+
+% ============================================================================
+% PAGE GEOMETRY & AMS-STYLE ENVIRONMENTS (Pre-installed MiKTeX safe)
+% ============================================================================
+\setlength{\textwidth}{6.1in}
+\setlength{\textheight}{8.7in}
+\setlength{\oddsidemargin}{0.2in}
+\setlength{\evensidemargin}{0.2in}
+\setlength{\topmargin}{-0.25in}
+\setlength{\emergencystretch}{1.5em}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newenvironment{remark}[1][Remark]{\par\medskip\noindent\textbf{#1.}\ }{\par\medskip}
+\newenvironment{definition}[1][Definition]{\par\medskip\noindent\textbf{#1.}\ }{\par\medskip}
+\newenvironment{proof}[1][Proof]{\par\smallskip\noindent\textit{#1.}\ }{\hfill$\square$\par\medskip}
+\newcommand{\defeq}{\mathrel{:=}}
+\newcommand{\DispSpec}{\texttt{Rational\allowbreak Norm\allowbreak Hecke\allowbreak Dispersion\allowbreak Spec}}
+\newcommand{\RNKS}{\texttt{Rational\allowbreak Norm\allowbreak Kummer\allowbreak Sieve}}
+\newcommand{\SelbergMod}{\texttt{Mathlib.\allowbreak Number\allowbreak Theory.\allowbreak Selberg\allowbreak Sieve}}
+\newcommand{\CoreLean}{\texttt{Rational\allowbreak Norm\allowbreak Kummer\allowbreak Sieve/\allowbreak Core.lean}}
+\newcommand{\ub}{\_\allowbreak}
+
+\DeclareMathOperator{\Li}{Li}
+\DeclareMathOperator{\ord}{ord}
+\DeclareMathOperator{\rad}{rad}
+\DeclareMathOperator{\disc}{disc}
+\DeclareMathOperator{\cond}{cond}
+\DeclareMathOperator{\Ind}{Ind}
+\DeclareMathOperator{\Res}{Res}
+
+\title{\textbf{Rational-Norm Projected Kummer--Selberg Upper-Bound Sieves and Singular-Series Spike Flattening on Pre-Cyclotomic Shifted Primes}}
+
+\author{
+  \PaperAuthorName\thanks{\PaperAuthorAffiliation. Email: \texttt{\PaperAuthorEmail}.}
+}
+
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We construct and analyze a rational-norm projected Kummer--Selberg upper-bound sieve for shifted primes $q = 2kp + 1 \le X$ subject to $m$-th power residue constraints $a^{(q-1)/m} \equiv 1 \pmod{q}$ in the pre-cyclotomic regime $m \mid 2k$, where $a \ge 2$ is a non-perfect-power integer. Applying number-field Bombieri--Vinogradov or large-sieve estimates directly over the Galois closure $L_m = \mathbb{Q}(\zeta_m, a^{1/m})$ of degree $[L_m : \mathbb{Q}] \asymp m\varphi(m)$ shrinks the level of distribution and inflates the truncation factor by $\varphi(m)$. By projecting ideal-norm weights from the non-Galois stem field $K_m = \mathbb{Q}(a^{1/m})$ or the cyclotomic field $F_m = \mathbb{Q}(\zeta_m)$ down to rational integer moduli $d \le y$, we avoid Galois-closure loss and obtain distribution exponent $\theta_{\mathrm{rat}}(d_K) = 2/(2d_K + 1)$ ($d_K = [K:\mathbb{Q}]$) via a Heath-Brown interval dichotomy, the rational $\mathrm{GL}_1(\mathbb{Q})$ multiplicative large sieve, and functional-equation reflection. In the cyclotomic Kummer--Hecke exchange over $F_m$ ($d_K = \varphi(m)$), the $1/m$ projection factor simultaneously cancels the truncation multiplier $(2\varphi(m)+1)/4$ and flattens the odd-prime singular-series spike $\prod_{r \mid m,\, r > 2} \frac{r-1}{r-2}$ to a uniform upper bound $< 3/2$ (and $< 3/4$ when $2 \mid m$ and $\delta_2 = 1$). All 16 discrete, combinatorial, and extremal $\Lambda^2$-sieve theorems are unconditionally formalized in Lean~4 (\texttt{v4.36.0}) with zero custom axioms, separating them cleanly from the complex-analytic dispersion inputs proved on paper.
+\end{abstract}
+
+\noindent\textbf{MSC 2020:} Primary 11N36; Secondary 11R45, 11N13, 11B83, 68V20.\\
+\textbf{Keywords:} Selberg sieve, Kummer extensions, shifted primes, singular series, Bombieri--Vinogradov theorem, repunit primes, Lean 4 formalization.
+
+% ============================================================================
+\section{Introduction}\label{sec:intro}
+% ============================================================================
+
+\subsection{Arithmetic Motivation}\label{subsec:motivation}
+
+Let $a \ge 2$ be a fixed integer that is not a perfect power (that is, $a \neq b^r$ for any integers $b \ge 1$ and $r \ge 2$), and let $p$ be an odd prime. Prime divisors $q$ of the generalized repunit
+\[
+  R_a(p) \defeq \frac{a^p - 1}{a - 1}
+\]
+satisfy $\ord_q(a) = p$ whenever $q \nmid (a - 1)$, and hence lie in the shifted-prime arithmetic progression $q = 2kp + 1$ with $k \ge 1$. A central obstruction in estimating the distribution of prime divisors of $R_a(p)$---as well as in related problems on the multiplicative order of $a \pmod q$ studied by Erd{\H{o}}s and Murty~\cite{ErdosMurty1999}, Fouvry~\cite{Fouvry1985}, and Halberstam and Richert~\cite{HalberstamRichert1974}---is the interaction between two distinct multiplicative constraints on $q = 2kp + 1$:
+\begin{enumerate}
+  \item \emph{Congruence divisibility on the quotient $k$:} In order to force $a$ to lie in a small subgroup of $\mathbb{F}_q^\times$, one imposes a divisibility condition $m \mid 2k$, which is equivalent to $q \equiv 1 \pmod{m}$ and puts us in the \emph{pre-cyclotomic regime} where the splitting field $F_m = \mathbb{Q}(\zeta_m)$ is already resolved by the linear congruence $q \equiv 1 \pmod{2kp}$.
+  \item \emph{Kummer $m$-th power residue constraint:} Whenever $m \mid 2k$ and $q \nmid a$, the condition that $a$ is an $m$-th power modulo $q$, namely
+  \begin{equation}\label{eq:kummer-cong}
+    a^{(q-1)/m} \equiv 1 \pmod{q},
+  \end{equation}
+  forces $\ord_q(a) \mid (q-1)/m$. Detecting primes $q = 2kp + 1 \le X$ satisfying~\eqref{eq:kummer-cong} therefore separates the index $m$ inside $(q-1)/\ord_q(a)$.
+\end{enumerate}
+
+When one applies classical upper-bound sieve methods~\cite{HalberstamRichert1974,Selberg1947} to shifted primes $q = 2k_0 p \ell + 1 \le X$ with $m \mid 2k_0$ and $\ell$ prime (or to $q = 2kp + 1 \le X$ with $m \mid 2k$), two competing penalties arise as $m$ grows:
+\begin{itemize}
+  \item Conditioning on the prime-divisibility pattern of $k_0$ introduces the odd-prime Hardy--Littlewood singular-series spike $\prod_{r \mid 2k_0,\, r > 2} \frac{r - 1}{r - 2}$, which diverges like $\log\log m$ when $m$ is primorial.
+  \item Detecting the non-abelian Artin condition~\eqref{eq:kummer-cong} requires analytic control of $L$-functions associated with the Kummer extension $L_m = \mathbb{Q}(\zeta_m, a^{1/m})$, whose degree grows rapidly with $m$ and shrinks the admissible Selberg sieve level $y = X^\theta$.
+\end{itemize}
+
+\subsection{The Galois-Closure Bottleneck vs.\ Rational-Norm Projection}\label{subsec:bottleneck}
+
+A natural first attempt to sift primes $q \equiv 1 \pmod{2kp}$ satisfying~\eqref{eq:kummer-cong} is to apply number-field Chebotarev variants of the Bombieri--Vinogradov theorem---such as Murty--Murty~\cite{MurtyMurty1987} or Murty--Petersen~\cite{MurtyPetersen2013}---or Wilson's number-field large sieve~\cite{Wilson1969} directly over the Galois closure $L_m = \mathbb{Q}(\zeta_m, a^{1/m})$. Since $a \ge 2$ is not a perfect power, $[L_m : \mathbb{Q}] \in \{m\varphi(m), \frac{1}{2}m\varphi(m)\}$, and in both cases $d_{\mathrm{Gal}} \defeq [L_m : \mathbb{Q}] \asymp m\varphi(m)$. Any dispersion estimate over $L_m$ that suffers from the degree-$d_{\mathrm{Gal}}$ analytic conductor incurs a distribution level $\theta_{\mathrm{Gal}} \ll 1/d_{\mathrm{Gal}}$ (for example $\theta_{\mathrm{Gal}} = 2/(2d_{\mathrm{Gal}}+1)$ in the Type-I reflection range). In the Selberg $\Lambda^2$-sieve, truncating at level $y = X^{\theta}$ incurs a main-term factor $\frac{1/2}{\theta}$, so combining the Kummer density $1/m$ with a Galois-closure distribution level $\theta_{\mathrm{Gal}} \asymp 1/(m\varphi(m))$ yields an effective multiplier
+\[
+  \frac{1}{m} \cdot \frac{1/2}{\theta_{\mathrm{Gal}}} \asymp \varphi(m),
+\]
+which grows nearly linearly with $m$ and completely destroys the $1/m$ saving from~\eqref{eq:kummer-cong}.
+
+In this paper we bypass the Galois closure $L_m$ entirely by introducing two \emph{rational-norm projected} sieve mechanisms that lock all Selberg remainder congruences onto rational integer moduli $d \le y$ rather than ideal moduli of $L_m$:
+\begin{enumerate}
+  \item \textbf{Mechanism I (Non-Galois stem-field projection over $K_m = \mathbb{Q}(a^{1/m})$):} For every unramified prime $q \equiv 1 \pmod{m}$ with $q \nmid a$, the Dedekind--Kummer root count of $X^m - a \pmod{q}$ equals $m$ when~\eqref{eq:kummer-cong} holds and $0$ otherwise (Lemma~\ref{lem:stem-dichotomy}). Counting degree-one ideals of $K_m$ weighted by $1/m$ keeps the field degree equal to $d_K = m$ rather than $m\varphi(m)$. Combining a Heath-Brown interval dichotomy (Lemma~\ref{lem:hb-dichotomy}) with the rational $\mathrm{GL}_1(\mathbb{Q})$ large sieve yields distribution exponent $\theta_{\mathrm{rat}}(m) = \frac{2}{2m+1}$, giving a net truncation multiplier $\frac{2m+1}{4m} \in (\frac{1}{2}, \frac{5}{8}]$ for every $m \ge 2$ (Proposition~\ref{prop:rat-theta-balance}).
+  \item \textbf{Mechanism II (Cyclotomic Kummer--Hecke exchange over $F_m = \mathbb{Q}(\zeta_m)$):} Because $m \mid 2k$, every integer $n \equiv 1 \pmod{2kp}$ automatically lies in the norm class $1 \pmod{m}$ of $F_m$. We attach the $m$-th power residue Hecke character $\psi_j(\mathfrak{A}) = \bigl(\frac{a}{\mathfrak{A}}\bigr)_m^j$ ($0 \le j \le m-1$) on ideals $\mathfrak{A} \subset \mathcal{O}_{F_m}$ and \emph{exchange} the Kummer character decomposition with the rational-modulus Selberg $\Lambda^2$-sieve (Theorem~\ref{thm:exchange}). Here the underlying number field is $F_m$, whose degree is $d_K = \varphi(m)$ rather than $m\varphi(m)$ or even $m$. Consequently, the level-truncation factor is $\frac{2\varphi(m)+1}{4}$, and multiplying by the $1/m$ Kummer projection gives $\frac{2\varphi(m)+1}{4m} \le \frac{3}{4}\frac{\varphi(m)}{m}$. The surviving $\varphi(m)/m = \prod_{r \mid m} \frac{r-1}{r}$ Euler product annihilates the odd-prime singular-series spike $\prod_{r \mid m,\, r>2} \frac{r-1}{r-2}$ to a uniform ceiling $< 2$ for every finite set of odd primes (Theorem~\ref{thm:spike-flattening}).
+\end{enumerate}
+
+Table~\ref{tab:comparison} summarizes the structural contrast between the Galois-closure approach and our two rational-norm projections.
+
+\begin{table}[htbp]
+\centering
+\caption{Structural comparison of Galois-closure Chebotarev sieving versus rational-norm projected Kummer--Selberg sieving ($d_K = [K : \mathbb{Q}]$).}
+\label{tab:comparison}
+\vspace{4pt}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}Xcccc@{}}
+\toprule
+\textbf{Mechanism} & \textbf{Field $K$} & \textbf{Degree $d_K$} & \textbf{Level $\theta$} & \textbf{Multiplier vs.\ $\theta=\tfrac{1}{2}$} \\
+\midrule
+Galois Chebotarev & $L_m = \mathbb{Q}(\zeta_m, a^{1/m})$ & $\asymp m\varphi(m)$ & $\asymp \dfrac{1}{m\varphi(m)}$ & $\asymp \varphi(m)$ (diverges) \\[6pt]
+Stem projection (I) & $K_m = \mathbb{Q}(a^{1/m})$ & $m$ & $\dfrac{2}{2m+1}$ & $\dfrac{2m+1}{4m} \in \bigl(\tfrac{1}{2}, \tfrac{5}{8}\bigr]$ \\[6pt]
+Cyclotomic exchange (II) & $F_m = \mathbb{Q}(\zeta_m)$ & $\varphi(m)$ & $\dfrac{2}{2\varphi(m)+1}$ & $\dfrac{2\varphi(m)+1}{4m} \le \dfrac{3}{4}\dfrac{\varphi(m)}{m}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Overview of Main Results and Epistemic Boundary of the Lean 4 Companion}\label{subsec:overview}
+
+Our main results divide cleanly into four layers:
+\begin{itemize}
+  \item \textbf{Extremal Selberg $\Lambda^2$-closure (Section~\ref{sec:selberg}):} Starting from the foundational \texttt{SelbergSieve} structure of Mellendijk~\cite{Mellendijk2024} in \texttt{Mathlib v4.36.0}, we construct the level-truncated optimal weights $w_d$ on $\mathcal{D}_y = \{\ell \mid P : \ell^2 \le y\}$, prove $G(s) \ge 1 > 0$ and the upper-M\"obius normalization (Proposition~\ref{prop:gain-opt}), establish the diagonalized main term $\mathrm{mainSum}(\lambda^{(2)}(w_{\mathrm{opt}})) = G(s)^{-1}$ (Theorem~\ref{thm:mainsum}), prove the uniform weight bound $|w_d| \le 1$ (Theorem~\ref{thm:abs-wd}), and deduce the level-truncated fundamental bound with $3^{\omega(d)}$ remainder weights (Theorem~\ref{thm:level-bound}).
+  \item \textbf{Kummer--Selberg exchange and abelian overlap (Section~\ref{sec:exchange}):} After proving the local $\{m,0\}$ root-count dichotomy (Lemma~\ref{lem:stem-dichotomy}) and primitive-root orthogonality (Lemma~\ref{lem:kummer-ortho}), we extend the indicator coherently to composite sieve integers via ideal-norm weights over $F_m$ and establish the unconditional exchange inequality separating the quadratic abelian overlap $\delta_2/m$ from the level-$y$ rational-modulus remainder and oscillation sums (Theorem~\ref{thm:exchange}). Proposition~\ref{prop:schinzel-overlap} uses Schinzel's theorem~\cite{Schinzel1977} to characterize $\delta_2 \in \{1, 2\}$ and prove non-principality of all oscillatory twists $\psi_j \otimes (\chi \circ N_{F_m/\mathbb{Q}})$.
+  \item \textbf{Analytic dispersion estimates (Section~\ref{sec:analytic}):} We establish Aramata--Brauer--Uchida holomorphy and the exact Tauberian cancellation of $\kappa_{F_m}^{(2kp)}$ between $\mathcal{X}(X)$ and $G(y)$ (Subsection~\ref{subsec:tauberian}), prove the blind-spot-free Heath-Brown factor-list dichotomy (Lemma~\ref{lem:hb-dichotomy}), bound Type-II bilinear sums via the rational $\mathrm{GL}_1(\mathbb{Q})$ large sieve (Proposition~\ref{prop:typeII}), bound Type-I linear sums via functional-equation reflection and character-orthogonality Parseval (Proposition~\ref{prop:typeI}), verify the distribution exponent balance (Proposition~\ref{prop:rat-theta-balance}), and discharge the uniform Hecke--Siegel--Walfisz dispersion specification in the slow-growth and averaged windows (Theorem~\ref{thm:dispersion-spec}).
+  \item \textbf{Spike flattening and repunit bounds (Section~\ref{sec:spike}):} Theorem~\ref{thm:spike-flattening} proves that $\prod_{p \in S}\frac{p-1}{p-2}\frac{p-1}{p}$ is strictly bounded by $2$ for every finite set $S$ of odd primes, yielding the master sieve theorem (Theorem~\ref{thm:master}), the uniform $\frac{3}{2}\delta_2 B_{\mathrm{base}} + E$ flattening bound (Corollary~\ref{cor:flattening}), and the base-$10$ specialization (Corollary~\ref{cor:base-ten}). Remark~5.5 explains why averaging across generic smooth-free quotients $k \le K$ meets the $\mathrm{GL}_{\varphi(2k)}$ Voronoi dual-length obstruction, leaving the global $p\log p$ order of Erd{\H{o}}s--Murty~\cite{ErdosMurty1999} unchanged.
+\end{itemize}
+
+\paragraph{Epistemic boundary of the Lean 4 companion.}
+Every discrete, algebraic, combinatorial, and extremal sieve theorem in Sections~\ref{sec:selberg}, \ref{sec:exchange} (Lemmas~\ref{lem:stem-dichotomy}--\ref{lem:kummer-ortho} and Theorem~\ref{thm:exchange}), \ref{sec:analytic} (Lemma~\ref{lem:hb-dichotomy} and Proposition~\ref{prop:rat-theta-balance}), and~\ref{sec:spike}---a total of 16 public declarations---is 100\% unconditionally mechanized in Lean~4 (\texttt{v4.36.0} with \texttt{Mathlib v4.36.0}) in the standalone library \CoreLean, relying exclusively on the standard foundational axioms \texttt{\{propext, Classical.choice, Quot.sound\}} with zero \texttt{sorry} and zero custom \texttt{axiom} declarations. The remaining 3 Layer-5 closure theorems (Theorem~\ref{thm:master} and Corollaries~\ref{cor:flattening}--\ref{cor:base-ten}) take the analytic dispersion bound as an explicit \texttt{Prop} hypothesis \DispSpec, which is proved classically by complex-analytic methods in Section~\ref{sec:analytic}. We emphasize explicitly that the infinitude of decimal or generalized repunit primes remains an open problem, and nothing in this paper constitutes a proof of the Repunit Prime Conjecture.
+
+\subsection{Notation and Conventions}\label{subsec:notation}
+
+Throughout the paper, $p, q, r$ denote rational prime numbers unless stated otherwise. For an integer $n \ge 1$, $\mu(n)$ is the M\"obius function, $\varphi(n)$ is Euler's totient function, $\omega(n)$ is the number of distinct prime factors of $n$, $\tau_d(n)$ is the $d$-fold divisor function, and $\rad(n) = \prod_{r \mid n} r$. We write $(a, b) = \gcd(a, b)$ and $[a_1, a_2] = \mathrm{lcm}(a_1, a_2)$. The indicator of a predicate $\mathcal{P}$ is denoted $\mathbf{1}_{\mathcal{P}} \in \{0, 1\}$. In Sections~\ref{sec:selberg} and~\ref{sec:exchange}, $d$ denotes a squarefree rational sieve modulus dividing $P$; in Section~\ref{sec:analytic}, to avoid collision with the field degree $d_K = [K : \mathbb{Q}] \in \{m, \varphi(m)\}$ (written $d$ in the Lean declaration \texttt{ratNormTheta}), we denote rational sieve moduli by $d_s$ and the number-field degree by $d$ (or $d_K$ where clarity demands). Asymptotic notation $f \ll g$, $f = O(g)$, and $f \asymp g$ carries its standard meaning, with subscripts indicating parameter dependence of the implied constants.
+
+% ============================================================================
+\section{Extremal Closure of the Level-Truncated Rational Selberg \texorpdfstring{$\Lambda^2$}{Lambda-squared}-Sieve}\label{sec:selberg}
+% ============================================================================
+
+Following Selberg~\cite{Selberg1947}, Halberstam--Richert~\cite{HalberstamRichert1974}, Heath-Brown~\cite{HeathBrown2002}, Friedlander--Iwaniec~\cite{FriedlanderIwaniec2010}, Koukoulopoulos~\cite{Koukoulopoulos2019}, and the Lean~4 framework of Mellendijk~\cite{Mellendijk2024}, let $s$ be a Selberg sieve datum (\texttt{SelbergSieve}) consisting of:
+\begin{itemize}
+  \item a finite support $\mathcal{A} \subset \mathbb{N}$ (\texttt{s.support}) with non-negative weights $w(n) \ge 0$ (\texttt{s.weights});
+  \item a squarefree sifting product $P \ge 1$ (\texttt{s.prodPrimes}) and a level $y \ge 1$ (\texttt{s.level});
+  \item a total mass $\mathcal{X} \in \mathbb{R}$ (\texttt{s.totalMass}) and a multiplicative local density $\nu : \mathbb{N} \to \mathbb{R}$ (\texttt{s.nu}) satisfying $\nu(1) = 1$, $0 < \nu(p) < 1$ for every prime $p \mid P$, and $\nu(d_1 d_2) = \nu(d_1)\nu(d_2)$ whenever $(d_1, d_2) = 1$.
+\end{itemize}
+For each $d \in \mathbb{N}$, define the divisibility sum, remainder, sifted sum, and multiplicative Selberg weight $g(d)$ (\texttt{s.selbergTerms d}) by
+\[
+  \mathcal{A}_d \defeq \sum_{\substack{n \in \mathcal{A} \\ d \mid n}} w(n), \qquad
+  R_d \defeq \mathcal{A}_d - \nu(d)\mathcal{X}, \qquad
+  \mathcal{S}(\mathcal{A}, P) \defeq \sum_{\substack{n \in \mathcal{A} \\ (P, n) = 1}} w(n),
+\]
+\[
+  g(d) \defeq \prod_{p \mid d} \frac{\nu(p)}{1 - \nu(p)} \quad (d \mid P).
+\]
+Since $P$ is squarefree and $0 < \nu(p) < 1$ for $p \mid P$, we have $\nu(d) > 0$ and $g(d) > 0$ for all $d \mid P$, with $g(1) = 1$ and $g(d_1 d_2) = g(d_1) g(d_2)$ for coprime $d_1, d_2 \mid P$. Moreover, for every $d \mid P$, expanding the Euler product gives
+\begin{equation}\label{eq:sum-g-divisors}
+  \sum_{c \mid d} g(c) = \prod_{p \mid d} \Bigl(1 + \frac{\nu(p)}{1 - \nu(p)}\Bigr) = \prod_{p \mid d} \frac{1}{1 - \nu(p)} = \frac{g(d)}{\nu(d)}.
+\end{equation}
+
+For any sequence $\xi : \mathbb{N} \to \mathbb{R}$, the Selberg $\Lambda^2$-coefficients (\texttt{lambdaSquared}), main-sum functional, and upper-M\"obius condition are given by
+\[
+  \lambda^{(2)}(\xi)_d \defeq \sum_{\substack{d_1 \mid d,\, d_2 \mid d \\ [d_1, d_2] = d}} \xi_{d_1} \xi_{d_2}, \qquad
+  \mathrm{mainSum}(\lambda) \defeq \sum_{d \mid P} \lambda_d \nu(d), \qquad
+  \mathrm{errSum}(\lambda) \defeq \sum_{d \mid P} |\lambda_d| |R_d|.
+\]
+A sequence $\lambda : \mathbb{N} \to \mathbb{R}$ is called an \emph{upper M\"obius sieve} (\texttt{IsUpperMoebius}) if $\mathbf{1}_{m = 1} \le \sum_{d \mid m} \lambda_d$ for all $m \in \mathbb{N}$. Whenever $\xi_1 = 1$, we have $\sum_{d \mid m} \lambda^{(2)}(\xi)_d = \bigl(\sum_{d \mid m} \xi_d\bigr)^2 \ge \mathbf{1}_{m=1}$, so $\lambda^{(2)}(\xi)$ is automatically an upper M\"obius sieve, yielding $\mathcal{S}(\mathcal{A}, P) \le \mathcal{X}\,\mathrm{mainSum}(\lambda^{(2)}(\xi)) + \mathrm{errSum}(\lambda^{(2)}(\xi))$.
+
+To truncate the sieve at level $y$, define the finite set of \emph{level divisors} and the \emph{Selberg gain sum} by
+\[
+  \mathcal{D}_y \defeq \{\ell \in \mathbb{N} : \ell \mid P \text{ and } \ell^2 \le y\}, \qquad
+  G(s) \defeq \sum_{\ell \in \mathcal{D}_y} g(\ell).
+\]
+Notice that $1 \in \mathcal{D}_y$ because $1 \mid P$ and $1^2 = 1 \le y$, and $\mathcal{D}_y$ is closed under taking divisors: if $d \mid \ell$ and $\ell \in \mathcal{D}_y$, then $d \mid P$ and $d^2 \le \ell^2 \le y$, so $d \in \mathcal{D}_y$. Define the optimal truncated weights $w_{\mathrm{opt}} = (w_d)_{d \in \mathbb{N}}$ (\texttt{selbergOptWeights s}) by
+\begin{equation}\label{eq:opt-weights-def}
+  w_d \defeq
+  \begin{cases}
+    \dfrac{\mu(d)}{\nu(d)\, G(s)} \displaystyle\sum_{\substack{\ell \in \mathcal{D}_y \\ d \mid \ell}} g(\ell) & \text{if } d \in \mathcal{D}_y, \\[12pt]
+    0 & \text{if } d \notin \mathcal{D}_y.
+  \end{cases}
+\end{equation}
+
+\begin{proposition}\label{prop:gain-opt}
+Let $s$ be any \texttt{SelbergSieve} datum.
+\begin{enumerate}
+  \item[(a)] The Selberg gain sum satisfies $G(s) \ge 1 > 0$.
+  \item[(b)] The optimal weights $w_{\mathrm{opt}}$ satisfy $w_1 = 1$, $w_d = 0$ for all $d \notin \mathcal{D}_y$, and $\lambda^{(2)}(w_{\mathrm{opt}})$ is an upper M\"obius sieve.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(a) Since $1 \in \mathcal{D}_y$, $g(1) = 1$, and $g(\ell) > 0$ for all $\ell \mid P$, we have $G(s) = \sum_{\ell \in \mathcal{D}_y} g(\ell) \ge g(1) = 1 > 0$.
+
+(b) By~\eqref{eq:opt-weights-def}, $w_d = 0$ immediately for $d \notin \mathcal{D}_y$. Since $1 \in \mathcal{D}_y$, $\mu(1) = 1$, $\nu(1) = 1$, and $1 \mid \ell$ for every $\ell \in \mathcal{D}_y$, we obtain
+\[
+  w_1 = \frac{1}{1 \cdot G(s)} \sum_{\ell \in \mathcal{D}_y} g(\ell) = \frac{G(s)}{G(s)} = 1.
+\]
+For any $m \in \mathbb{N}$, if $m = 1$ then $\sum_{d \mid 1} \lambda^{(2)}(w_{\mathrm{opt}})_d = w_1^2 = 1$, whereas if $m > 1$ then
+\[
+  \sum_{d \mid m} \lambda^{(2)}(w_{\mathrm{opt}})_d = \sum_{d \mid m} \sum_{\substack{d_1 \mid d,\, d_2 \mid d \\ [d_1, d_2] = d}} w_{d_1} w_{d_2} = \Bigl(\sum_{d_1 \mid m} w_{d_1}\Bigr)^2 \ge 0 = \mathbf{1}_{m = 1}.
+\]
+Hence $\lambda^{(2)}(w_{\mathrm{opt}})$ is an upper M\"obius sieve.
+\end{proof}
+
+\begin{theorem}\label{thm:mainsum}
+For every \texttt{SelbergSieve} datum $s$, the diagonalized main sum of $\lambda^{(2)}(w_{\mathrm{opt}})$ satisfies
+\[
+  \mathrm{mainSum}\bigl(\lambda^{(2)}(w_{\mathrm{opt}})\bigr) = G(s)^{-1}.
+\]
+\end{theorem}
+
+\begin{proof}
+First we recall Mellendijk's diagonalization identity~\cite{Mellendijk2024}. Since $P$ is squarefree, every divisor $m \mid P$ satisfies
+\[
+  \frac{1}{\nu(m)} = \prod_{p \mid m} \frac{1}{\nu(p)} = \prod_{p \mid m} \Bigl(1 + \frac{1 - \nu(p)}{\nu(p)}\Bigr) = \prod_{p \mid m} \Bigl(1 + \frac{1}{g(p)}\Bigr) = \sum_{\ell \mid m} \frac{1}{g(\ell)}.
+\]
+For any $d_1, d_2 \mid P$, multiplicativity on coprime factors gives $\nu([d_1, d_2]) = \nu(d_1)\nu(d_2) / \nu((d_1, d_2))$. Expanding $1/\nu((d_1, d_2)) = \sum_{\ell \mid (d_1, d_2)} 1/g(\ell)$ and interchanging summation order yields
+\begin{align}
+  \mathrm{mainSum}\bigl(\lambda^{(2)}(w_{\mathrm{opt}})\bigr)
+  &= \sum_{d_1 \mid P} \sum_{d_2 \mid P} w_{d_1} w_{d_2} \nu([d_1, d_2]) \nonumber \\
+  &= \sum_{\ell \mid P} \frac{1}{g(\ell)} \Bigl(\sum_{\substack{d \mid P \\ \ell \mid d}} \nu(d) w_d\Bigr)^2. \label{eq:mellendijk-diag}
+\end{align}
+
+Fix $\ell \mid P$. Because $w_d = 0$ for $d \notin \mathcal{D}_y$, the inner sum in~\eqref{eq:mellendijk-diag} restricts to $d \in \mathcal{D}_y$ with $\ell \mid d$. Substituting~\eqref{eq:opt-weights-def} and noting that $\nu(d) \neq 0$ for $d \in \mathcal{D}_y$, we obtain
+\begin{align*}
+  \sum_{\substack{d \mid P \\ \ell \mid d}} \nu(d) w_d
+  &= \frac{1}{G(s)} \sum_{\substack{d \in \mathcal{D}_y \\ \ell \mid d}} \mu(d) \sum_{\substack{k \in \mathcal{D}_y \\ d \mid k}} g(k) \\
+  &= \frac{1}{G(s)} \sum_{k \in \mathcal{D}_y} g(k) \sum_{\substack{d \in \mathcal{D}_y \\ \ell \mid d \text{ and } d \mid k}} \mu(d).
+\end{align*}
+We evaluate the inner $d$-sum for each $k \in \mathcal{D}_y$. If $\ell \nmid k$, then no $d$ satisfies $\ell \mid d \mid k$, so the inner sum is $0$. If $\ell \mid k$, then since $\mathcal{D}_y$ is closed under divisors, every $d$ with $d \mid k$ automatically lies in $\mathcal{D}_y$; writing $d = \ell c$ with $c \mid (k/\ell)$ gives a bijection with divisors of $k/\ell$. Because $k \mid P$ is squarefree, $(\ell, k/\ell) = 1$, and hence $(\ell, c) = 1$ and $\mu(\ell c) = \mu(\ell)\mu(c)$ for every $c \mid (k/\ell)$. Therefore,
+\[
+  \sum_{\substack{d \in \mathcal{D}_y \\ \ell \mid d \text{ and } d \mid k}} \mu(d)
+  = \mu(\ell) \sum_{c \mid (k/\ell)} \mu(c)
+  = \mu(\ell)\,\mathbf{1}_{k/\ell = 1}
+  = \mu(\ell)\,\mathbf{1}_{k = \ell}.
+\]
+Summing over $k \in \mathcal{D}_y$ thus collapses to
+\[
+  \sum_{\substack{d \mid P \\ \ell \mid d}} \nu(d) w_d =
+  \begin{cases}
+    \dfrac{\mu(\ell)\, g(\ell)}{G(s)} & \text{if } \ell \in \mathcal{D}_y, \\[10pt]
+    0 & \text{if } \ell \notin \mathcal{D}_y.
+  \end{cases}
+\]
+Substituting this into~\eqref{eq:mellendijk-diag} and using $\mu(\ell)^2 = 1$ for every squarefree $\ell \in \mathcal{D}_y$, we conclude
+\[
+  \mathrm{mainSum}\bigl(\lambda^{(2)}(w_{\mathrm{opt}})\bigr)
+  = \sum_{\ell \in \mathcal{D}_y} \frac{1}{g(\ell)} \frac{\mu(\ell)^2 g(\ell)^2}{G(s)^2}
+  = \frac{1}{G(s)^2} \sum_{\ell \in \mathcal{D}_y} g(\ell)
+  = \frac{G(s)}{G(s)^2}
+  = G(s)^{-1}.
+\]
+\end{proof}
+
+\begin{theorem}\label{thm:abs-wd}
+For every \texttt{SelbergSieve} datum $s$ and every $d \in \mathbb{N}$, the optimal weights satisfy $|w_d| \le 1$.
+\end{theorem}
+
+\begin{proof}
+If $d \notin \mathcal{D}_y$, then $w_d = 0$ and $|w_d| = 0 \le 1$. Assume now that $d \in \mathcal{D}_y$. Since $d \mid P$ is squarefree, $\nu(d) > 0$, $G(s) > 0$, and $g(\ell) > 0$ for all $\ell \in \mathcal{D}_y$, taking absolute values in~\eqref{eq:opt-weights-def} gives
+\begin{equation}\label{eq:abs-wd-decomp}
+  |w_d| = \frac{|\mu(d)|}{G(s)} \cdot \frac{1}{\nu(d)} \sum_{\substack{\ell \in \mathcal{D}_y \\ d \mid \ell}} g(\ell).
+\end{equation}
+For each $\ell \in \mathcal{D}_y$ with $d \mid \ell$, $\ell$ is squarefree, so $(d, \ell/d) = 1$ and $g(\ell) = g(d)\, g(\ell/d)$. Invoking~\eqref{eq:sum-g-divisors}, we expand
+\begin{align*}
+  \frac{1}{\nu(d)} \sum_{\substack{\ell \in \mathcal{D}_y \\ d \mid \ell}} g(\ell)
+  &= \Bigl(\frac{g(d)}{\nu(d)}\Bigr) \sum_{\substack{\ell \in \mathcal{D}_y \\ d \mid \ell}} g(\ell/d) \\
+  &= \Bigl(\sum_{c \mid d} g(c)\Bigr) \sum_{\substack{\ell \in \mathcal{D}_y \\ d \mid \ell}} g(\ell/d) \\
+  &= \sum_{(c, \ell) \in \mathcal{P}_d} g(c)\, g(\ell/d),
+\end{align*}
+where $\mathcal{P}_d \defeq \{(c, \ell) : c \mid d,\, \ell \in \mathcal{D}_y,\, d \mid \ell\}$. For every $(c, \ell) \in \mathcal{P}_d$, we have $(c, \ell/d) = 1$ because $c \mid d$ and $(d, \ell/d) = 1$; hence $g(c)\, g(\ell/d) = g\bigl(c \cdot (\ell/d)\bigr)$.
+
+Consider the map $\Phi_d : \mathcal{P}_d \to \mathbb{N}$ defined by $\Phi_d(c, \ell) = c \cdot (\ell/d)$.
+\begin{itemize}
+  \item \emph{Image in $\mathcal{D}_y$:} Since $c \mid d$, we have $c \cdot (\ell/d) \mid d \cdot (\ell/d) = \ell$. As $\ell \in \mathcal{D}_y$ and $\mathcal{D}_y$ is closed under divisors, $\Phi_d(c, \ell) \in \mathcal{D}_y$.
+  \item \emph{Injectivity:} For $(c, \ell) \in \mathcal{P}_d$, $(d, \ell/d) = 1$ implies $(c \cdot (\ell/d), d) = (c, d) = c$. Hence $\Phi_d(c, \ell)$ uniquely determines $c$, which (since $c \ge 1$) uniquely determines $\ell/d = \Phi_d(c, \ell)/c$ and thus $\ell$.
+\end{itemize}
+Since $g(m) > 0$ for every $m \in \mathcal{D}_y$, summing over an injective map into $\mathcal{D}_y$ yields
+\[
+  \frac{1}{\nu(d)} \sum_{\substack{\ell \in \mathcal{D}_y \\ d \mid \ell}} g(\ell)
+  = \sum_{(c, \ell) \in \mathcal{P}_d} g\bigl(\Phi_d(c, \ell)\bigr)
+  \le \sum_{m \in \mathcal{D}_y} g(m) = G(s).
+\]
+Substituting this bound and $|\mu(d)| \le 1$ into~\eqref{eq:abs-wd-decomp} yields $|w_d| \le \frac{1}{G(s)} G(s) = 1$.
+\end{proof}
+
+\begin{theorem}\label{thm:level-bound}
+For every \texttt{SelbergSieve} datum $s$,
+\[
+  \mathcal{S}(\mathcal{A}, P) \le \frac{\mathcal{X}}{G(s)} + \sum_{\substack{d \mid P \\ d \le y}} 3^{\omega(d)} |R_d|.
+\]
+\end{theorem}
+
+\begin{proof}
+By Proposition~\ref{prop:gain-opt}(b), $\lambda^{(2)}(w_{\mathrm{opt}})$ is an upper M\"obius sieve, so
+\[
+  \mathcal{S}(\mathcal{A}, P) \le \mathcal{X}\,\mathrm{mainSum}\bigl(\lambda^{(2)}(w_{\mathrm{opt}})\bigr) + \sum_{d \mid P} \bigl|\lambda^{(2)}(w_{\mathrm{opt}})_d\bigr|\, |R_d|.
+\]
+By Theorem~\ref{thm:mainsum}, the first term equals $\mathcal{X}/G(s)$. Now let $d \mid P$.
+\begin{itemize}
+  \item Suppose $d > y$. If $d_1, d_2 \mid d$ satisfy $[d_1, d_2] = d$ and $d_1, d_2 \in \mathcal{D}_y$, then $d \le d_1 d_2$ implies $d^2 \le d_1^2 d_2^2 \le y^2$, contradicting $d > y$ (as $d > 0$ and $y \ge 1$). Thus at least one of $d_1, d_2$ lies outside $\mathcal{D}_y$, so $w_{d_1} w_{d_2} = 0$ by~\eqref{eq:opt-weights-def}. Summing over all pairs $[d_1, d_2] = d$ yields $\lambda^{(2)}(w_{\mathrm{opt}})_d = 0$ whenever $d > y$.
+  \item Suppose $d \le y$. Using Theorem~\ref{thm:abs-wd} and the triangle inequality,
+  \[
+    \bigl|\lambda^{(2)}(w_{\mathrm{opt}})_d\bigr|
+    \le \sum_{\substack{d_1 \mid d,\, d_2 \mid d \\ [d_1, d_2] = d}} |w_{d_1}|\, |w_{d_2}|
+    \le \#\bigl\{(d_1, d_2) : d_1 \mid d,\, d_2 \mid d,\, [d_1, d_2] = d\bigr\}.
+  \]
+  Because $d \mid P$ is squarefree, a divisor $d_i \mid d$ is uniquely determined by which primes $r \mid d$ divide $d_i$. For each prime $r \mid d$, the condition $[d_1, d_2] = d$ forces $r \mid d_1$ or $r \mid d_2$, leaving at most the three choices $(r \mid d_1, r \nmid d_2)$, $(r \nmid d_1, r \mid d_2)$, or $(r \mid d_1, r \mid d_2)$. Hence the map sending $(d_1, d_2)$ to its prime-by-prime indicator tuple in $\{0, 1, 2\}^{\{r \text{ prime} : r \mid d\}}$ is injective, giving at most $3^{\omega(d)}$ pairs.
+\end{itemize}
+Combining both cases yields the stated inequality.
+\end{proof}
+
+% ============================================================================
+\section{Local Stem-Field Dichotomy and Rational-Norm Kummer--Selberg Exchange}\label{sec:exchange}
+% ============================================================================
+
+\subsection{Local Root Dichotomy and Character Orthogonality}\label{subsec:local-dichotomy}
+
+\begin{lemma}\label{lem:stem-dichotomy}
+Let $q$ be a prime, $m \ge 1$ an integer with $m \mid q - 1$, and $a \in \mathbb{F}_q^\times$. Then
+\[
+  \#\bigl\{x \in \mathbb{F}_q : x^m = a\bigr\} =
+  \begin{cases}
+    m & \text{if } a^{(q-1)/m} = 1 \text{ in } \mathbb{F}_q, \\
+    0 & \text{otherwise},
+  \end{cases}
+\]
+and consequently
+\[
+  \mathbf{1}_{a^{(q-1)/m} = 1} = \frac{1}{m} \#\bigl\{x \in \mathbb{F}_q : x^m = a\bigr\}.
+\]
+\end{lemma}
+
+\begin{proof}
+Set $r \defeq (q - 1)/m \ge 1$, so $q - 1 = mr$. Since $q$ is prime, the multiplicative group $\mathbb{F}_q^\times$ is cyclic of order $mr$; fix a generator $g$ and write $a = g^t$ and $x = g^y$ with $t, y \in \mathbb{Z}/mr\mathbb{Z}$. Because $a \neq 0$, any root $x \in \mathbb{F}_q$ of $x^m = a$ satisfies $x \neq 0$. Moreover, $x^m = a$ holds if and only if $my \equiv t \pmod{mr}$, while $a^r = 1$ holds if and only if $rt \equiv 0 \pmod{mr}$, which is equivalent to $m \mid t$.
+\begin{itemize}
+  \item If $m \nmid t$, then $my \equiv t \pmod{mr}$ has no solution $y$, so the root count is $0$ while $a^r \neq 1$.
+  \item If $m \mid t$, write $t = mk$ with $0 \le k < r$. Then $my \equiv mk \pmod{mr}$ is equivalent to $y \equiv k \pmod{r}$. As $y$ ranges over $\{0, 1, \dots, mr-1\}$, the solutions are precisely $y = k + j r$ for $j \in \{0, 1, \dots, m - 1\}$, yielding $m$ distinct elements $x = g^y \in \mathbb{F}_q^\times$, while $a^r = 1$.
+\end{itemize}
+Dividing by $m > 0$ gives the real-valued $1/m$ identity.
+\end{proof}
+
+\begin{remark}[Dedekind--Kummer Interpretation]
+For any rational prime $q \nmid ma$ with $q \equiv 1 \pmod{m}$, we have $q \nmid \disc(X^m - a) = \pm m^m a^{m-1}$, so $q$ does not divide the index $[\mathcal{O}_{K_m} : \mathbb{Z}[a^{1/m}]]$ in the stem field $K_m = \mathbb{Q}(a^{1/m})$. By the Dedekind--Kummer factorization theorem, the number of degree-one prime ideals $\mathfrak{p} \mid q\mathcal{O}_{K_m}$ equals the number of roots of $X^m - a \equiv 0 \pmod{q}$, which by Lemma~\ref{lem:stem-dichotomy} is $m$ if $a^{(q-1)/m} \equiv 1 \pmod{q}$ and $0$ otherwise.
+\end{remark}
+
+\begin{lemma}\label{lem:kummer-ortho}
+Let $m \ge 1$ be an integer, let $\zeta \in \mathbb{C}$ be a primitive $m$-th root of unity, and let $e \in \mathbb{N}$. Then
+\[
+  \frac{1}{m} \sum_{j=0}^{m-1} (\zeta^e)^j = \frac{1}{m} \sum_{j=0}^{m-1} \zeta^{je} = \mathbf{1}_{m \mid e} \in \{0, 1\},
+\]
+and taking real parts yields
+\[
+  \frac{1}{m} \sum_{j=0}^{m-1} \operatorname{Re}\bigl(\zeta^{je}\bigr) = \mathbf{1}_{m \mid e} \in \{0, 1\}.
+\]
+\end{lemma}
+
+\begin{proof}
+Since $\zeta$ is a primitive $m$-th root of unity, $\zeta^e = 1$ if and only if $m \mid e$. When $m \mid e$, every summand $\zeta^{je} = (\zeta^e)^j$ equals $1$, so the average is $m/m = 1$. When $m \nmid e$, $\zeta^e \neq 1$, and summing the finite geometric series gives
+\[
+  \frac{1}{m} \sum_{j=0}^{m-1} (\zeta^e)^j = \frac{1}{m} \frac{1 - (\zeta^e)^m}{1 - \zeta^e} = \frac{1}{m} \frac{1 - (\zeta^m)^e}{1 - \zeta^e} = 0.
+\]
+Taking real parts preserves $1$ and $0$, giving the second identity.
+\end{proof}
+
+\subsection{Extension to Composite Sieve Integers via Rational-Norm Projection over \texorpdfstring{$F_m$}{F\_m}}\label{subsec:composite-extension}
+
+To couple Lemma~\ref{lem:kummer-ortho} with the Selberg $\Lambda^2$-sieve of Section~\ref{sec:selberg}, we must define a non-negative pointwise indicator $\overline{\mathrm{ind}}(n) \ge 0$ and compatible non-negative sieve weights $w(n) \ge 0$ not only at primes $q \equiv 1 \pmod{m}$, but on all integers $n \in \mathcal{A}$ (including composite integers $n$ arising in the divisibility sums $\mathcal{A}_d$ for $d \le y$). We work over the cyclotomic field $F_m = \mathbb{Q}(\zeta_m)$ of degree $d_{F_m} = \varphi(m)$ (with $F_1 = F_2 = \mathbb{Q}$).
+
+Let $a \ge 2$ be a non-perfect-power integer. For every prime ideal $\mathfrak{P} \subset \mathcal{O}_{F_m}$ with $\mathfrak{P} \nmid ma$, the residue field $\mathcal{O}_{F_m}/\mathfrak{P}$ has size $N_{F_m/\mathbb{Q}}(\mathfrak{P}) = r^{\ord_m(r)} \equiv 1 \pmod{m}$ (where $r = \mathfrak{P} \cap \mathbb{Z}$), and $a \notin \mathfrak{P}$. The $m$-th power residue symbol $\bigl(\frac{a}{\mathfrak{P}}\bigr)_m \in \mu_m$ is uniquely determined by
+\[
+  \Bigl(\frac{a}{\mathfrak{P}}\Bigr)_m \equiv a^{(N_{F_m/\mathbb{Q}}(\mathfrak{P}) - 1)/m} \pmod{\mathfrak{P}},
+\]
+and extends multiplicatively to all integral ideals $\mathfrak{A} \subset \mathcal{O}_{F_m}$ coprime to $ma$. For each $j \in \{0, 1, \dots, m - 1\}$, define the Kummer--Hecke ideal character
+\[
+  \psi_j(\mathfrak{A}) \defeq \Bigl(\frac{a}{\mathfrak{A}}\Bigr)_m^j \qquad (\mathfrak{A} \subset \mathcal{O}_{F_m},\ (\mathfrak{A}, ma) = 1),
+\]
+with $\psi_j(\mathfrak{A}) = 0$ if $(\mathfrak{A}, ma) \neq 1$. By Hensel's lemma and Artin reciprocity, for every finite place $\mathfrak{p}$ of $F_m$, the local congruence subgroup $1 + 4m^3 \rad(a) \mathcal{O}_{F_m, \mathfrak{p}}$ consists entirely of $m$-th powers in $F_{m, \mathfrak{p}}^\times$: indeed, at primes $\mathfrak{p} \mid m$, $v_{\mathfrak{p}}(4m^3) > 2 v_{\mathfrak{p}}(m)$, while at $\mathfrak{p} \mid a$ with $\mathfrak{p} \nmid m$, $v_{\mathfrak{p}}(\rad(a)) \ge 1 > 2 v_{\mathfrak{p}}(m) = 0$. Moreover, at every infinite place of $F_m$ (complex for $m \ge 3$, and real for $m \le 2$ with $a > 0$), $a^{1/m}$ embeds in the completion, so $\psi_j$ is unramified at $\infty$. Hence $\psi_j$ is a primitive Hecke character of $F_m$ (up to restricting to coprime ideals) whose finite conductor $\mathfrak{f}(\psi_j)$ divides $4m^3 \rad(a) \mathcal{O}_{F_m}$ and therefore satisfies $N_{F_m/\mathbb{Q}}(\mathfrak{f}(\psi_j)) \ll_{m, a} 1$.
+
+\begin{definition}[Rational-Norm Counting Weight and Projected Kummer Indicator]
+For any integer $n \ge 1$ with $(n, ma) = 1$, define the normalized rational-norm ideal-counting weight over $F_m$ by
+\[
+  w_{F_m}(n) \defeq \frac{1}{\varphi(m)} \#\bigl\{\mathfrak{A} \subset \mathcal{O}_{F_m} : N_{F_m/\mathbb{Q}}(\mathfrak{A}) = n\bigr\} \ge 0,
+\]
+and define the projected Kummer indicator $\overline{\mathrm{ind}}(n) \in [0, 1]$ by
+\[
+  \overline{\mathrm{ind}}(n) \defeq
+  \begin{cases}
+    \dfrac{1}{\varphi(m)\, w_{F_m}(n)} \displaystyle\sum_{N_{F_m/\mathbb{Q}}(\mathfrak{A}) = n} \Bigl(\frac{1}{m} \sum_{j=0}^{m-1} \operatorname{Re}\bigl(\psi_j(\mathfrak{A})\bigr)\Bigr) & \text{if } w_{F_m}(n) > 0, \\[12pt]
+    0 & \text{if } w_{F_m}(n) = 0.
+  \end{cases}
+\]
+Analogously, over the stem field $K_m = \mathbb{Q}(a^{1/m})$, we define $w_{K_m}(n) \defeq \frac{1}{m} \#\{\mathfrak{a} \subset \mathcal{O}_{K_m} : N_{K_m/\mathbb{Q}}(\mathfrak{a}) = n\} \ge 0$.
+\end{definition}
+
+Three essential properties follow immediately from this definition and Lemma~\ref{lem:kummer-ortho}:
+\begin{enumerate}
+  \item \emph{Pointwise non-negativity on all composite integers:} For every ideal $\mathfrak{A} \subset \mathcal{O}_{F_m}$ with $(\mathfrak{A}, ma) = 1$, writing $\psi_1(\mathfrak{A}) = \zeta_m^{e(\mathfrak{A})}$ gives $\frac{1}{m}\sum_{j=0}^{m-1} \operatorname{Re}(\psi_j(\mathfrak{A})) = \mathbf{1}_{\psi_1(\mathfrak{A}) = 1} \in \{0, 1\}$ by Lemma~\ref{lem:kummer-ortho}. Averaging over all $\mathfrak{A}$ with $N_{F_m/\mathbb{Q}}(\mathfrak{A}) = n$ therefore gives $\overline{\mathrm{ind}}(n) \in [0, 1]$ (in particular $\overline{\mathrm{ind}}(n) \ge 0$) for \emph{every} $n \ge 1$.
+  \item \emph{Exact agreement on split primes:} At every unramified prime $q \equiv 1 \pmod{m}$ with $q \nmid ma$, $q$ splits completely in $\mathcal{O}_{F_m}$ into $\varphi(m)$ degree-one primes $\mathfrak{P}_1, \dots, \mathfrak{P}_{\varphi(m)}$ of norm $q$. Thus $w_{F_m}(q) = 1$, and for each $\mathfrak{P}_i$, $\mathcal{O}_{F_m}/\mathfrak{P}_i \cong \mathbb{F}_q$ implies $\psi_1(\mathfrak{P}_i) = 1 \iff a^{(q-1)/m} \equiv 1 \pmod{q}$. Hence $\overline{\mathrm{ind}}(q) = \mathbf{1}_{a^{(q-1)/m} \equiv 1 \pmod{q}}$.
+  \item \emph{Multiplicative local density under rational divisibility:} For any squarefree integer $d \ge 1$ coprime to $m$, an ideal $\mathfrak{A} \subset \mathcal{O}_{F_m}$ satisfies $d \mid N_{F_m/\mathbb{Q}}(\mathfrak{A})$ if and only if for every prime $r \mid d$, at least one prime ideal $\mathfrak{P} \mid r\mathcal{O}_{F_m}$ divides $\mathfrak{A}$. By unique factorization of ideals in $\mathcal{O}_{F_m}$ across distinct rational primes $r$, the local density of the condition $r \mid N_{F_m/\mathbb{Q}}(\mathfrak{A})$ is
+  \begin{equation}\label{eq:nu-Fm}
+    \nu_{F_m}(r) \defeq 1 - \prod_{\mathfrak{P} \mid r\mathcal{O}_{F_m}} \bigl(1 - N_{F_m/\mathbb{Q}}(\mathfrak{P})^{-1}\bigr) \in (0, 1),
+  \end{equation}
+  and $\nu_{F_m}(d) = \prod_{r \mid d} \nu_{F_m}(r)$ is strictly multiplicative on squarefree rational integers $d$ coprime to $m$ (and analogously $\nu_{K_m}(r) = 1 - \prod_{\mathfrak{p} \mid r\mathcal{O}_{K_m}}(1 - N_{K_m/\mathbb{Q}}(\mathfrak{p})^{-1})$ over $K_m$).
+\end{enumerate}
+
+\subsection{The Rational-Norm Kummer--Selberg Exchange Theorem and Abelian Overlap}\label{subsec:exchange-thm}
+
+Given a \texttt{BoundingSieve} datum $s$ with support $\mathcal{A}$, weights $w(n) \ge 0$, sifting product $P$, and an indicator $\mathrm{ind} : \mathbb{N} \to \mathbb{R}$, define the weighted sifted Kummer sum (\texttt{siftedKummerSum}) by
+\[
+  \mathcal{S}_{\mathrm{Kum}}(\mathcal{A}, P; \mathrm{ind}) \defeq \sum_{\substack{n \in \mathcal{A} \\ (P, n) = 1}} w(n)\, \mathrm{ind}(n).
+\]
+
+\begin{theorem}\label{thm:exchange}
+Let $s$ be a \texttt{SelbergSieve} datum, let $m \ge 1$ and $\delta_2 \ge 0$ be integers, and let $\mathrm{ind} : \mathbb{N} \to \mathbb{R}$ satisfy $\mathrm{ind}(n) \ge 0$ for all $n \in \mathcal{A}$. Suppose that for a finite index set $J_{\mathrm{osc}}$ and real oscillatory sequences $\chi_j : \mathbb{N} \to \mathbb{R}$ ($j \in J_{\mathrm{osc}}$) we have the pointwise decomposition
+\[
+  \mathrm{ind}(n) = \frac{\delta_2}{m} + \frac{1}{m} \sum_{j \in J_{\mathrm{osc}}} \chi_j(n) \qquad \text{for all } n \in \mathcal{A}.
+\]
+Then
+\begin{align*}
+  \mathcal{S}_{\mathrm{Kum}}(\mathcal{A}, P; \mathrm{ind})
+  &\le \frac{\delta_2}{m} \frac{\mathcal{X}}{G(s)}
+    + \frac{\delta_2}{m} \sum_{\substack{d \mid P \\ d \le y}} 3^{\omega(d)} |R_d| \\
+  &\quad + \frac{1}{m} \sum_{j \in J_{\mathrm{osc}}} \sum_{\substack{d \mid P \\ d \le y}} 3^{\omega(d)}
+    \Bigl|\sum_{\substack{n \in \mathcal{A} \\ d \mid n}} w(n)\, \chi_j(n)\Bigr|.
+\end{align*}
+\end{theorem}
+
+\begin{proof}
+Let $\mu^+ \defeq \lambda^{(2)}(w_{\mathrm{opt}})$. By Proposition~\ref{prop:gain-opt}(b), $\mu^+$ is an upper M\"obius sieve, so $\mathbf{1}_{(P, n)=1} \le \sum_{d \mid (P, n)} \mu^+_d$ for every $n \in \mathcal{A}$. Since $w(n) \ge 0$ and $\mathrm{ind}(n) \ge 0$ on $\mathcal{A}$, multiplying by $w(n)\,\mathrm{ind}(n)$ and summing over $n \in \mathcal{A}$ gives
+\begin{align*}
+  \mathcal{S}_{\mathrm{Kum}}(\mathcal{A}, P; \mathrm{ind})
+  &\le \sum_{n \in \mathcal{A}} w(n)\, \mathrm{ind}(n) \sum_{d \mid (P, n)} \mu^+_d \\
+  &= \sum_{d \mid P} \mu^+_d \sum_{\substack{n \in \mathcal{A} \\ d \mid n}} w(n)\, \mathrm{ind}(n),
+\end{align*}
+where we exchanged the finite sums using $d \mid (P, n) \iff (d \mid P \text{ and } d \mid n)$.
+
+Substituting the pointwise decomposition of $\mathrm{ind}(n)$ into the inner sum over $n$ yields, for every $d \mid P$,
+\[
+  \sum_{\substack{n \in \mathcal{A} \\ d \mid n}} w(n)\, \mathrm{ind}(n)
+  = \frac{\delta_2}{m} \mathcal{A}_d + \frac{1}{m} \sum_{j \in J_{\mathrm{osc}}} \sum_{\substack{n \in \mathcal{A} \\ d \mid n}} w(n)\, \chi_j(n).
+\]
+Multiplying by $\mu^+_d$ and summing over $d \mid P$ separates the degenerate and oscillatory contributions:
+\[
+  \mathcal{S}_{\mathrm{Kum}}(\mathcal{A}, P; \mathrm{ind})
+  \le \frac{\delta_2}{m} \sum_{d \mid P} \mu^+_d \mathcal{A}_d
+    + \frac{1}{m} \sum_{j \in J_{\mathrm{osc}}} \sum_{d \mid P} \mu^+_d \sum_{\substack{n \in \mathcal{A} \\ d \mid n}} w(n)\, \chi_j(n).
+\]
+As in the proof of Theorem~\ref{thm:level-bound}, $\mu^+_d = 0$ for $d > y$ and $|\mu^+_d| \le 3^{\omega(d)}$ for $d \mid P$ with $d \le y$. For the degenerate term, writing $\mathcal{A}_d = \nu(d)\mathcal{X} + R_d$ and invoking Theorem~\ref{thm:mainsum} gives
+\[
+  \sum_{d \mid P} \mu^+_d \mathcal{A}_d
+  = \mathcal{X}\, \mathrm{mainSum}(\mu^+) + \sum_{\substack{d \mid P \\ d \le y}} \mu^+_d R_d
+  \le \frac{\mathcal{X}}{G(s)} + \sum_{\substack{d \mid P \\ d \le y}} 3^{\omega(d)} |R_d|.
+\]
+For each $j \in J_{\mathrm{osc}}$, bounding $\mu^+_d \sum_{n \in \mathcal{A},\, d \mid n} w(n)\chi_j(n)$ by $|\mu^+_d| \bigl|\sum_{n \in \mathcal{A},\, d \mid n} w(n)\chi_j(n)\bigr|$ and truncating at $d \le y$ gives
+\[
+  \sum_{d \mid P} \mu^+_d \sum_{\substack{n \in \mathcal{A} \\ d \mid n}} w(n)\, \chi_j(n)
+  \le \sum_{\substack{d \mid P \\ d \le y}} 3^{\omega(d)} \Bigl|\sum_{\substack{n \in \mathcal{A} \\ d \mid n}} w(n)\, \chi_j(n)\Bigr|.
+\]
+Since $\delta_2/m \ge 0$ and $1/m > 0$, combining these two bounds completes the proof.
+\end{proof}
+
+We now determine the exact abelian overlap multiplicity $\delta_2$ and prove non-principality of all oscillatory Hecke characters $\psi_j$ ($j \in J_{\mathrm{osc}}$) twisted by Dirichlet characters on the progression $n \equiv 1 \pmod{2kp}$.
+
+\begin{proposition}\label{prop:schinzel-overlap}
+Let $a \ge 2$ be a non-perfect-power integer with squarefree kernel $a_0 \ge 2$ (so $a = a_0 b^2$ with $a_0$ squarefree), and let $\Delta_{a_0} = \disc(\mathbb{Q}(\sqrt{a_0}))$ be the fundamental discriminant of $\mathbb{Q}(\sqrt{a_0})$ (so $\cond(\mathbb{Q}(\sqrt{a_0})) = |\Delta_{a_0}|$). Let $m \ge 1$ and $k, p \ge 1$ satisfy $m \mid 2k$.
+\begin{enumerate}
+  \item[(a)] Inside $\mathbb{C}$, $K_m \cap \mathbb{Q}^{\mathrm{ab}} \subseteq \mathbb{Q}(\sqrt{a_0})$, and among $j \in \{0, 1, \dots, m - 1\}$, the field $F_m(a^{j/m})$ is contained in $\mathbb{Q}^{\mathrm{ab}}$ if and only if $j = 0$ or ($2 \mid m$ and $j = m/2$).
+  \item[(b)] Define the degenerate index set $J_{\mathrm{deg}} \subseteq \{0, \dots, m-1\}$ by
+  \[
+    J_{\mathrm{deg}} \defeq
+    \begin{cases}
+      \{0, m/2\} & \text{if } 2 \mid m \text{ and } |\Delta_{a_0}| \mid 2kp, \\
+      \{0\} & \text{otherwise},
+    \end{cases}
+  \]
+  and set $\delta_2 \defeq |J_{\mathrm{deg}}| \in \{1, 2\}$ and $J_{\mathrm{osc}} \defeq \{0, \dots, m-1\} \setminus J_{\mathrm{deg}}$. For every $j \in J_{\mathrm{deg}}$ and every ideal $\mathfrak{A} \subset \mathcal{O}_{F_m}$ with $(\mathfrak{A}, ma) = 1$ and $N_{F_m/\mathbb{Q}}(\mathfrak{A}) \equiv 1 \pmod{2kp}$, we have $\psi_j(\mathfrak{A}) = 1$. In particular, for $a = 10$, $|\Delta_{10}| = 40$, so $\delta_2 = 2$ if and only if $2 \mid m$ and $20 \mid kp$ (i.e.\ $20 \mid k$ when $p \neq 5$).
+  \item[(c)] For every $j \in J_{\mathrm{osc}}$, every odd squarefree integer $d \ge 1$ coprime to $2kp$, and every Dirichlet character $\chi \pmod{2kpd}$, either $\psi_j(\mathfrak{A}) = 0$ identically on all ideals $\mathfrak{A}$ with $d \mid N_{F_m/\mathbb{Q}}(\mathfrak{A})$, or the Hecke character $\psi_j \otimes (\chi \circ N_{F_m/\mathbb{Q}})$ of $F_m$ is non-principal.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(a) Since $a \ge 2$ is not a perfect power and $a > 0$ (which excludes the negative quartic exception $a = -4b^4$ when $4 \mid n$), Capelli's theorem and Schinzel's classification of abelian binomials~\cite{Schinzel1977} imply that $X^n - a$ is irreducible over $\mathbb{Q}$ for every integer $n \ge 1$. Taking the real root $a^{1/n} \in \mathbb{R}_{>0}$, we have $[K_n : \mathbb{Q}] = n$ and $K_n \subset \mathbb{R}$.
+
+Let $E \defeq K_m \cap \mathbb{Q}^{\mathrm{ab}} \subset \mathbb{R}$, and put $d' \defeq [K_m : E]$ and $m' \defeq [E : \mathbb{Q}] = m/d'$. Since $E \subset \mathbb{Q}^{\mathrm{ab}}$, $E/\mathbb{Q}$ is Galois (abelian) and totally real. Consider the relative norm $\alpha \defeq N_{K_m/E}(a^{1/m}) \in E$. Because the $\mathbb{Q}$-conjugates of $a^{1/m}$ are $\zeta_m^c a^{1/m}$, its $E$-conjugates are a subset of $d'$ such roots, so $\alpha = \eta \cdot (a^{1/m})^{d'} = \eta a^{1/m'}$ for some root of unity $\eta \in \mu_m$. Since $\alpha \in E \subset \mathbb{R}$ and $a^{1/m'} > 0$, we have $\eta \in \mathbb{R} \cap \mu_m = \{\pm 1\}$, and thus $a^{1/m'} = \pm \alpha \in E$. Hence $\mathbb{Q}(a^{1/m'}) \subseteq E$. Comparing degrees over $\mathbb{Q}$ gives $m' = [K_{m'} : \mathbb{Q}] = [E : \mathbb{Q}]$, so $E = K_{m'}$. If $m' \ge 3$, then the minimal polynomial $X^{m'} - a$ of $a^{1/m'}$ has non-real roots $\zeta_{m'} a^{1/m'} \notin \mathbb{R}$, contradicting the fact that $E \subset \mathbb{R}$ is Galois over $\mathbb{Q}$. Therefore $m' \in \{1, 2\}$. When $m' = 1$, $E = \mathbb{Q} \subseteq \mathbb{Q}(\sqrt{a_0})$; when $m' = 2$, $2 \mid m$ and $E = \mathbb{Q}(\sqrt{a}) = \mathbb{Q}(\sqrt{a_0})$.
+
+For $j \in \{0, \dots, m-1\}$, let $m_j \defeq m / (j, m)$. Writing $j = c (j, m)$ with $(c, m_j) = 1$, Bézout's identity $uc + v m_j = 1$ gives $(a^{j/m})^u a^v = a^{1/m_j}$, so $\mathbb{Q}(a^{j/m}) = K_{m_j}$. If $F_m(a^{j/m}) \subseteq \mathbb{Q}^{\mathrm{ab}}$, then $K_{m_j} \subseteq K_m \cap \mathbb{Q}^{\mathrm{ab}} \subseteq \mathbb{Q}(\sqrt{a_0})$, forcing $m_j = [K_{m_j} : \mathbb{Q}] \in \{1, 2\}$. Since $0 \le j \le m-1$, $m_j = 1$ iff $j = 0$, and $m_j = 2$ iff $2 \mid m$ and $j = m/2$. Conversely, $F_m(a^0) = F_m \subseteq \mathbb{Q}^{\mathrm{ab}}$, and when $2 \mid m$, $F_m(\sqrt{a}) = F_m(\sqrt{a_0}) \subseteq \mathbb{Q}^{\mathrm{ab}}$ by Kronecker--Weber.
+
+(b) For $j = 0$, $\psi_0(\mathfrak{A}) = 1$ identically. When $2 \mid m$ and $j = m/2$, the quadratic Kummer extension $F_m(\sqrt{a})/F_m$ is the pullback of $\mathbb{Q}(\sqrt{a_0})/\mathbb{Q}$. By functoriality of the Artin reciprocity map under restriction $\mathrm{Gal}(F_m(\sqrt{a_0})/F_m) \hookrightarrow \mathrm{Gal}(\mathbb{Q}(\sqrt{a_0})/\mathbb{Q})$, every prime ideal $\mathfrak{P} \subset \mathcal{O}_{F_m}$ coprime to $ma$ satisfies
+\begin{equation}\label{eq:psi-m2-kronecker}
+  \psi_{m/2}(\mathfrak{P}) = \Bigl(\frac{a}{\mathfrak{P}}\Bigr)_m^{m/2} = \Bigl(\frac{a_0}{\mathfrak{P}}\Bigr)_2 = \chi_{a_0}\bigl(N_{F_m/\mathbb{Q}}(\mathfrak{P})\bigr),
+\end{equation}
+where $\chi_{a_0} = \bigl(\frac{\Delta_{a_0}}{\cdot}\bigr)$ is the primitive quadratic Kronecker character of $\mathbb{Q}(\sqrt{a_0})$ of conductor $|\Delta_{a_0}|$. By multiplicativity, $\psi_{m/2}(\mathfrak{A}) = \chi_{a_0}(N_{F_m/\mathbb{Q}}(\mathfrak{A}))$ for all ideals $\mathfrak{A}$ coprime to $ma$. Whenever $|\Delta_{a_0}| \mid 2kp$ and $N_{F_m/\mathbb{Q}}(\mathfrak{A}) \equiv 1 \pmod{2kp}$, we have $N_{F_m/\mathbb{Q}}(\mathfrak{A}) \equiv 1 \pmod{|\Delta_{a_0}|}$, whence $\psi_{m/2}(\mathfrak{A}) = \chi_{a_0}(1) = 1$. For $a = 10$, $a_0 = 10 \equiv 2 \pmod{4}$, so $\Delta_{10} = 40$, and $40 \mid 2kp \iff 20 \mid kp$.
+
+(c) Let $j \in J_{\mathrm{osc}}$, let $d \ge 1$ be odd and squarefree with $(d, 2kp) = 1$, and let $\chi$ be any Dirichlet character modulo $2kpd$. Suppose for contradiction that $\psi_j \otimes (\chi \circ N_{F_m/\mathbb{Q}})$ is principal on all ideals of $F_m$ coprime to $2kpdma$. Then for all such prime ideals $\mathfrak{P}$, $\psi_j(\mathfrak{P}) = \overline{\chi}(N_{F_m/\mathbb{Q}}(\mathfrak{P}))$, which means the Artin symbol of $\mathfrak{P}$ in $F_m(a^{j/m})/F_m$ is determined by its image in $F_m(\zeta_{2kpd})/F_m$. By class field theory and the Chebotarev density theorem, $F_m(a^{j/m}) \subseteq F_m(\zeta_{2kpd}) \subseteq \mathbb{Q}^{\mathrm{ab}}$. By part~(a), since $j \neq 0$, this forces $2 \mid m$ and $j = m/2$. Because $m/2 \in J_{\mathrm{osc}}$, we must have $|\Delta_{a_0}| \nmid 2kp$. Now consider two cases for the odd squarefree modulus $d$:
+\begin{itemize}
+  \item If some odd prime $r \mid \Delta_{a_0}$ divides $d$, then every ideal $\mathfrak{A}$ with $d \mid N_{F_m/\mathbb{Q}}(\mathfrak{A})$ satisfies $r \mid N_{F_m/\mathbb{Q}}(\mathfrak{A})$. By~\eqref{eq:psi-m2-kronecker}, either $r \mid ma$ (so $\psi_{m/2}(\mathfrak{A}) = 0$ by definition) or $r \mid \Delta_{a_0}$ (so $\chi_{a_0}(N_{F_m/\mathbb{Q}}(\mathfrak{A})) = 0$). In both cases $\psi_{m/2}(\mathfrak{A}) = 0$ identically whenever $d \mid N_{F_m/\mathbb{Q}}(\mathfrak{A})$.
+  \item Otherwise, no odd prime dividing $\Delta_{a_0}$ divides $d$. Since $d$ is odd, $v_2(2kpd) = v_2(2kp)$, and hence $|\Delta_{a_0}| \nmid 2kpd$. Recall that $\psi_{m/2} \otimes (\chi \circ N_{F_m/\mathbb{Q}}) = (\chi_{a_0}\chi) \circ N_{F_m/\mathbb{Q}}$. If this Hecke character were principal on $F_m$, then $\chi_{a_0}\chi$ would be trivial on the norm image $N_{F_m/\mathbb{Q}}(I_{F_m}(2kpdma)) = \ker\bigl((\mathbb{Z}/2kpdma\mathbb{Z})^\times \twoheadrightarrow (\mathbb{Z}/m\mathbb{Z})^\times\bigr)$ and would therefore coincide on $(n, 2kpdma) = 1$ with a Dirichlet character $\xi \pmod{m}$. Since $m \mid 2kp$, the product $\xi \overline{\chi}$ is periodic modulo $2kpd$, forcing the primitive character $\chi_{a_0} = \xi \overline{\chi}$ (on $(n, 2kpdma) = 1$) to have conductor $|\Delta_{a_0}| \mid 2kpd$, a contradiction.
+\end{itemize}
+Therefore, in every case, either $\psi_j$ vanishes identically on $d \mid N_{F_m/\mathbb{Q}}(\mathfrak{A})$ or $\psi_j \otimes (\chi \circ N_{F_m/\mathbb{Q}})$ is a non-principal Hecke character of $F_m$.
+\end{proof}
+
+% ============================================================================
+\section{Dispersion Estimates for Rational-Norm Dedekind and Kummer--Hecke \texorpdfstring{$L$}{L}-Functions}\label{sec:analytic}
+% ============================================================================
+
+In this section we provide the complete complex-analytic proof discharging the dispersion bound \DispSpec\ used in Section~\ref{sec:spike}. Throughout this section, $K \in \{F_m, K_m\}$ denotes either the cyclotomic field $F_m = \mathbb{Q}(\zeta_m)$ of degree $d = \varphi(m)$ or the stem field $K_m = \mathbb{Q}(a^{1/m})$ of degree $d = m$, and $d_s$ denotes the squarefree rational sieve modulus ($d_s \le y$).
+
+\subsection{Rational-Norm Dirichlet Series, Aramata--Brauer--Uchida Holomorphy, and Identical Tauberian Cancellation}\label{subsec:tauberian}
+
+Consider the Galois closure $L_m = \mathbb{Q}(\zeta_m, a^{1/m})$ of $K_m/\mathbb{Q}$. Restricting automorphisms from $L_m$ to $F_m$ yields the exact sequence
+\[
+  1 \longrightarrow \mathrm{Gal}(L_m / F_m) \longrightarrow \mathrm{Gal}(L_m / \mathbb{Q}) \longrightarrow \mathrm{Gal}(F_m / \mathbb{Q}) \longrightarrow 1,
+\]
+where $\mathrm{Gal}(L_m/F_m) \hookrightarrow \mu_m \cong \mathbb{Z}/m\mathbb{Z}$ and $\mathrm{Gal}(F_m/\mathbb{Q}) \hookrightarrow (\mathbb{Z}/m\mathbb{Z})^\times$ are both abelian. Hence $\mathrm{Gal}(L_m/\mathbb{Q})$ is metabelian, and in particular solvable. By the theorems of Aramata~\cite{Aramata1933}, Brauer~\cite{Brauer1947}, and Uchida~\cite{Uchida1975} on Artin $L$-functions of solvable extensions, every Artin $L$-function $L(s, \rho, L_m/\mathbb{Q})$ attached to a representation $\rho$ containing no copy of the trivial representation is unconditionally entire on $\mathbb{C}$. In particular, $\zeta_{K_m}(s)/\zeta(s)$ is entire, and for any Dirichlet character $\chi \pmod{2kpd_s}$, the induced representation $\Ind_{K_m}^{\mathbb{Q}}(\mathbf{1}) \otimes \chi$ has trivial component if and only if $\chi = \mathbf{1}$ or ($2 \mid m$ and $\chi$ induces $\chi_{a_0}$, by Proposition~\ref{prop:schinzel-overlap}(a)). Over $F_m$, the characters $\psi_j \otimes (\chi \circ N_{F_m/\mathbb{Q}})$ are abelian ($\mathrm{GL}_1(F_m)$) Hecke characters, so by Hecke's functional equation~\cite{Landau1915,IwaniecKowalski2004} their $L$-functions are unconditionally entire whenever the character is non-principal (as guaranteed for $j \in J_{\mathrm{osc}}$ by Proposition~\ref{prop:schinzel-overlap}(c)).
+
+We next verify the exact cancellation of the number-field residue $\kappa_{F_m}^{(2kp)}$ between the total mass $\mathcal{X}_{F_m}(X)$ and the Selberg gain sum $G_{F_m}(y)$ (and analogously for $K_m$). Put
+\[
+  \zeta_{F_m}^{(2kp)}(s) \defeq \sum_{\substack{\mathfrak{A} \subset \mathcal{O}_{F_m} \\ (N_{F_m/\mathbb{Q}}(\mathfrak{A}), 2kp) = 1}} (N_{F_m/\mathbb{Q}}(\mathfrak{A}))^{-s}
+  = \zeta_{F_m}(s) \prod_{r \mid 2kp} \prod_{\mathfrak{P} \mid r\mathcal{O}_{F_m}} \bigl(1 - (N_{F_m/\mathbb{Q}}(\mathfrak{P}))^{-s}\bigr),
+\]
+whose residue at $s = 1$ is $\kappa_{F_m}^{(2kp)} \defeq \kappa_{F_m} \prod_{r \mid 2kp} \prod_{\mathfrak{P} \mid r} (1 - (N\mathfrak{P})^{-1}) > 0$, where $\kappa_{F_m} = \Res_{s=1} \zeta_{F_m}(s)$. For the arithmetic progression $n \equiv 1 \pmod{2kp}$ (recall $m \mid 2k$), character orthogonality gives
+\[
+  \sum_{\substack{n \le X \\ n \equiv 1 \pmod{2kp}}} w_{F_m}(n)
+  = \frac{1}{\varphi(m)\, \varphi(2kp)} \sum_{\chi \pmod{2kp}} \sum_{\substack{\mathfrak{A} \subset \mathcal{O}_{F_m} \\ N\mathfrak{A} \le X}} \chi\bigl(N_{F_m/\mathbb{Q}}(\mathfrak{A})\bigr).
+\]
+Since $F_m = \mathbb{Q}(\zeta_m)$ and $m \mid 2kp$, class field theory identifies $N_{F_m/\mathbb{Q}}(I_{F_m}(2kp))$ inside $(\mathbb{Z}/2kp\mathbb{Z})^\times$ with $\ker\bigl((\mathbb{Z}/2kp\mathbb{Z})^\times \twoheadrightarrow (\mathbb{Z}/m\mathbb{Z})^\times\bigr)$. Thus $\chi \circ N_{F_m/\mathbb{Q}}$ is principal on $F_m$ for \emph{precisely} $\varphi(m)$ Dirichlet characters $\chi \pmod{2kp}$ (the pullbacks of characters of $(\mathbb{Z}/m\mathbb{Z})^\times$), while the remaining $\varphi(2kp) - \varphi(m)$ characters yield entire $L$-functions $L(s, \chi \circ N_{F_m/\mathbb{Q}})$. The factor $\varphi(m)$ cancels $1/\varphi(m)$ identically, so by a standard Tauberian contour shift~\cite{Landau1915,Koukoulopoulos2019} we obtain the total mass
+\begin{equation}\label{eq:X-Fm-asymp}
+  \mathcal{X}_{F_m}(X) = \frac{\kappa_{F_m}^{(2kp)}}{\varphi(2kp)} X.
+\end{equation}
+On the sieve side, using the local densities $\nu_{F_m}(r)$ in~\eqref{eq:nu-Fm} for primes $r \nmid 2kp$, we have
+\[
+  1 + g_{F_m}(r) = \frac{1}{1 - \nu_{F_m}(r)} = \prod_{\mathfrak{P} \mid r\mathcal{O}_{F_m}} \bigl(1 - (N_{F_m/\mathbb{Q}}(\mathfrak{P}))^{-1}\bigr)^{-1},
+\]
+which coincides identically with the local Euler factor of $\zeta_{F_m}(s)$ at $s = 1$. Writing $P_{2kp}$ for the product of primes $r \le \sqrt{y}$ with $r \nmid 2kp$, the Dirichlet series $D_g(s) = \sum_{(d_s, 2kp)=1} \mu^2(d_s) g_{F_m}(d_s) d_s^{-s}$ factors as
+\[
+  D_g(s) = \zeta_{F_m}^{(2kp)}(s + 1) \cdot U_{F_m}(s), \qquad
+  U_{F_m}(s) \defeq \prod_{r \nmid 2kp} \bigl(1 + g_{F_m}(r) r^{-s}\bigr) \prod_{\mathfrak{P} \mid r} \bigl(1 - (N\mathfrak{P})^{-(s+1)}\bigr),
+\]
+where $U_{F_m}(s)$ converges absolutely for $\operatorname{Re}(s) > -1/2$ and satisfies $U_{F_m}(0) = \prod_{r \nmid 2kp} (1 + g_{F_m}(r))(1 - \nu_{F_m}(r)) = 1$ identically. By Perron's formula and contour shifting past the double pole of $\zeta_{F_m}^{(2kp)}(s+1) s^{-1}$ at $s = 0$ (remembering that $\mathcal{D}_y$ truncates at $\ell \le \sqrt{y}$),
+\begin{equation}\label{eq:G-Fm-asymp}
+  G_{F_m}(y) = \sum_{\substack{\ell \mid P_{2kp} \\ \ell \le \sqrt{y}}} g_{F_m}(\ell)
+  \sim \kappa_{F_m}^{(2kp)} \log(\sqrt{y})
+  = \frac{1}{2} \kappa_{F_m}^{(2kp)} \log y.
+\end{equation}
+Dividing~\eqref{eq:X-Fm-asymp} by~\eqref{eq:G-Fm-asymp} cancels $\kappa_{F_m}^{(2kp)}$ identically:
+\[
+  \frac{\mathcal{X}_{F_m}(X)}{G_{F_m}(y)} \sim \frac{2 X}{\varphi(2kp) \log y}.
+\]
+(Over $K_m = \mathbb{Q}(a^{1/m})$, $1 + g_{K_m}(r)$ likewise matches the Euler factor of $\zeta_{K_m}(s)$ at $s = 1$, so $G_{K_m}(y) \sim \frac{1}{2} \kappa_{K_m}^{(2kp)} \log y$ and $\kappa_{K_m}^{(2kp)}$ cancels identically as well.)
+
+\subsection{Heath-Brown Interval Dichotomy, Type-II Large Sieve, and Type-I Reflection}\label{subsec:typeI-typeII}
+
+To decompose von Mangoldt and ideal-norm divisor sums without leaving analytic blind spots, we use the following combinatorial factor-list dichotomy coupled with Heath-Brown's generalized Vaughan identity~\cite{HeathBrown1982}.
+
+\begin{lemma}\label{lem:hb-dichotomy}
+Let $D, X \in \mathbb{R}$ satisfy $1 \le D$ and $D^3 \le X$, and let $\mathrm{xs} = (x_1, \dots, x_r)$ be any finite list of real numbers with $x_i \ge 1$ for all $i$ and $\prod_{i=1}^r x_i = X$. Then at least one of the following holds:
+\begin{enumerate}
+  \item[(I)] \emph{(Type-I branch)} There exists an index $i$ such that $x_i > X / D$.
+  \item[(II)] \emph{(Type-II branch)} There exists a sublist $\mathrm{ys}$ of $\mathrm{xs}$ such that $D \le \prod_{x \in \mathrm{ys}} x \le X / D$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+If some $x_i > X / D$, then~(I) holds. Assume therefore that $1 \le x_i \le M \defeq X/D$ for every $x_i$ in $\mathrm{xs}$. Since $1 \le D$ and $D^3 \le X$, we have $D^2 \le X/D = M$ and $D \le D^3 \le X = \prod \mathrm{xs}$. We prove by induction on the length of any list $\mathrm{xs}$ satisfying $1 \le x \le M$ for all $x \in \mathrm{xs}$ and $D \le \prod \mathrm{xs}$ (with $1 \le D$ and $D^2 \le M$) that there exists a sublist $\mathrm{ys}$ with $D \le \prod \mathrm{ys} \le M$:
+\begin{itemize}
+  \item If $\mathrm{xs}$ is empty, then $\prod \mathrm{xs} = 1$, so $D \le 1 \le D^2 \le M$, and $\mathrm{ys} = ()$ works.
+  \item Suppose $\mathrm{xs} = (a, \mathrm{tl})$ with $1 \le a \le M$. If $a \ge D$, then $\mathrm{ys} = (a)$ satisfies $D \le a \le M$. Otherwise $a < D$. If $\prod \mathrm{tl} \ge D$, the induction hypothesis applied to $\mathrm{tl}$ produces a sublist $\mathrm{ys}$ of $\mathrm{tl}$ (and hence of $\mathrm{xs}$) with $D \le \prod \mathrm{ys} \le M$. If instead $\prod \mathrm{tl} < D$, then $\mathrm{ys} = \mathrm{xs}$ satisfies $D \le \prod \mathrm{xs} = a \prod \mathrm{tl} < D^2 \le M$.
+\end{itemize}
+In all cases~(II) holds.
+\end{proof}
+
+Applying Heath-Brown's generalized Vaughan identity~\cite{HeathBrown1982} of order $J \ge 3$ to the ideal von Mangoldt function $\Lambda_K(\mathfrak{A})$ of $K \in \{F_m, K_m\}$ (or to $\Lambda(n)$ in the rational prime remainder) decomposes any dyadic sum over $N_{K/\mathbb{Q}}(\mathfrak{A}) \sim X$ into $O((\log X)^{2J})$ multilinear convolutions of length-variables $(N_1, \dots, N_r)$ ($r \le 2J$) satisfying $\prod_{i=1}^r N_i \asymp X$ and $N_i \ge 1$, where variables of length $> X^{1/J}$ carry either smooth indicator/logarithmic weights $1$ or $\log(N\mathfrak{B})$ (Type-I variables) or M\"obius/divisor weights supported up to $X^{1/J}$ (so choosing $J \ge 4$ ensures that every variable exceeding $X/D \ge X^{2/3}$ is necessarily smooth!). By Lemma~\ref{lem:hb-dichotomy} with $D \le X^{1/3}$, every convolution term either possesses a smooth variable $N > X/D$ (Type~I) or groups into a bilinear product $M N \asymp X$ with $D \le N \le X/D$ and $D \le M \le X/D$ (Type~II).
+
+\begin{proposition}[Type-II Bilinear Sums via Rational $\mathrm{GL}_1(\mathbb{Q})$ Large Sieve]\label{prop:typeII}
+Let $K \in \{F_m, K_m\}$ have degree $d = [K : \mathbb{Q}] \ge 1$, let $Q_0 \ge 1$ be a fixed progression modulus (such as $2kp$ or $2k_0 p$), and let $y \ge 1$ satisfy $Q_0 Q_{\mathrm{tot}} = Q_0^2 y \le X^{1/2 - \epsilon}$ for some $\epsilon > 0$ (where $Q_{\mathrm{tot}} \defeq Q_0 y$). Suppose $D \le N \le X/D$ with $MN \asymp X$ and $D \ge 1$. Let $\alpha_u, \beta_v$ be complex sequences supported on $(M, 2M]$ and $(N, 2N]$ satisfying $|\alpha_u| \le \tau_d(u) (\log X)^C$ and $|\beta_v| \le \tau_d(v) (\log X)^C$ for a constant $C \ge 0$, and let $B > 0$ be any parameter. Decompose the congruence $uv \equiv 1 \pmod{Q_0 d_s}$ by Dirichlet characters modulo $Q_0 d_s$, and let $S_{\mathrm{II}}^{(\ge R_0)}(M, N; Q_0 d_s)$ denote the contribution from primitive inducing characters $\chi^* \pmod{q^*}$ with $q^* = q_0^* d^*$ where $q_0^* \mid Q_0$, $d^* \mid d_s$, and $d^* > R_0 \defeq (\log X)^B$. Then for all squarefree $d_s \le y$ with $(d_s, Q_0) = 1$,
+\[
+  \sum_{\substack{d_s \le y \\ (d_s, Q_0)=1}} \mu^2(d_s)\, \bigl|S_{\mathrm{II}}^{(\ge R_0)}(M, N; Q_0 d_s)\bigr|
+  \ll_{d, C, \epsilon} \frac{X (\log X)^{d^2 + 2C + 2}}{\varphi(Q_0)} \Bigl(\frac{1}{R_0} + D^{-1/2} + X^{-\epsilon}\Bigr).
+\]
+Consequently, if $|\sum_{uv \equiv 1 (Q_0 d_s)} \alpha_u \beta_v| \ll \frac{X (\log X)^{d+2C+1}}{Q_0 d_s}$ trivially, Cauchy--Schwarz gives
+\[
+  \sum_{\substack{d_s \le y \\ (d_s, Q_0)=1}} \mu^2(d_s)\, 3^{\omega(d_s)} \bigl|S_{\mathrm{II}}^{(\ge R_0)}(M, N; Q_0 d_s)\bigr|
+  \ll_{d, C, \epsilon} \frac{X (\log X)^{\frac{d^2 + d + 2C + 13}{2}}}{\varphi(Q_0)^{1/2} Q_0^{1/2}} \Bigl(\frac{1}{R_0} + D^{-1/2} + X^{-\epsilon}\Bigr)^{1/2},
+\]
+which saves $(\log X)^{-A}$ whenever $B \ge 2A + d^2 + d + 2C + 15$ and $D \ge (\log X)^{2B}$.
+\end{proposition}
+
+\begin{proof}
+For each $d_s \le y$ coprime to $Q_0$, write $q = Q_0 d_s$. Every character $\chi \pmod{q}$ is induced by a unique primitive character $\chi^* \pmod{q^*}$ with $q^* \mid q$. Since $(d_s, Q_0) = 1$, $q^*$ factors uniquely as $q^* = q_0^* d^*$ with $q_0^* \mid Q_0$ and $d^* \mid d_s$. Writing $d_s = d^* r'$, we have $\varphi(Q_0 d_s) = \varphi(Q_0) \varphi(d^* r') \ge \varphi(Q_0) \varphi(d^*) \varphi(r')$. Moreover, $\chi(u)\chi(v) = \chi^*(u)\chi^*(v)$ whenever $(uv, Q_0 d_s) = 1$, which is already enforced by $uv \equiv 1 \pmod{Q_0 d_s}$. Grouping by $(q_0^*, d^*)$ and partitioning $d^* > R_0$ into $O(\log X)$ dyadic intervals $R < d^* \le 2R$ ($R_0 \le R \le y$), we obtain
+\begin{align*}
+  \sum_{\substack{d_s \le y \\ (d_s, Q_0)=1}} \mu^2(d_s)\, \bigl|S_{\mathrm{II}}^{(\ge R_0)}(M, N; Q_0 d_s)\bigr|
+  &\le \frac{1}{\varphi(Q_0)} \sum_{R} \sum_{q_0^* \mid Q_0} \sum_{R < d^* \le 2R} \frac{1}{\varphi(d^*)} \\
+  &\quad \times \sideset{}{^*}\sum_{\chi^* \pmod{q_0^* d^*}}
+  \Bigl|\sum_{u} \alpha_u \chi^*(u)\Bigr| \Bigl|\sum_{v} \beta_v \chi^*(v)\Bigr| \sum_{r' \le y/d^*} \frac{1}{\varphi(r')}.
+\end{align*}
+Here $\sum_{r' \le y/d^*} \varphi(r')^{-1} \ll \log X$. For $R < d^* \le 2R$ and $q_0^* \mid Q_0$, monotonicity of $n/\varphi(n)$ under divisibility yields
+\[
+  \frac{1}{\varphi(d^*)} = \frac{1}{d^*} \cdot \frac{d^*}{\varphi(d^*)} \le \frac{1}{R} \cdot \frac{q_0^* d^*}{\varphi(q_0^* d^*)}.
+\]
+Applying Cauchy--Schwarz over the triple sum $(q_0^*, d^*, \chi^*)$ and noting that $q^* = q_0^* d^* \le 2 Q_0 R$, we invoke the rational $\mathrm{GL}_1(\mathbb{Q})$ multiplicative large sieve inequality of Bombieri~\cite{Bombieri1965} and Montgomery--Vaughan~\cite{MontgomeryVaughan1973} (see also~\cite[Theorem~7.13]{IwaniecKowalski2004} and~\cite{Montgomery1971}):
+\[
+  \sum_{q^* \le 2 Q_0 R} \frac{q^*}{\varphi(q^*)} \sideset{}{^*}\sum_{\chi^* \pmod{q^*}} \Bigl|\sum_{M < u \le 2M} \alpha_u \chi^*(u)\Bigr|^2
+  \le \bigl(M + 4 Q_0^2 R^2\bigr) \sum_{M < u \le 2M} |\alpha_u|^2,
+\]
+and analogously for $\beta_v$. Since $\sum_{u \le 2M} \tau_d(u)^2 \ll_d M (\log X)^{d^2 - 1}$ (as $\sum_{n \ge 1} \tau_d(n)^2 n^{-s}$ has a pole of order $d^2$ at $s = 1$), we have $\sum |\alpha_u|^2 \ll_d M (\log X)^{d^2 + 2C - 1}$ and $\sum |\beta_v|^2 \ll_d N (\log X)^{d^2 + 2C - 1}$. Using $(M + 4 Q_0^2 R^2)^{1/2} (N + 4 Q_0^2 R^2)^{1/2} \le (M^{1/2} + 2 Q_0 R)(N^{1/2} + 2 Q_0 R)$, $MN \asymp X$, $M, N \ge D$, $Q_0 / \varphi(Q_0) \ll \log\log X$, and $Q_0 R \le Q_{\mathrm{tot}}$, we bound each dyadic $R$-block by
+\begin{align*}
+  \frac{1}{\varphi(Q_0) R} \bigl(M^{1/2} + 2 Q_0 R\bigr)&\bigl(N^{1/2} + 2 Q_0 R\bigr)(MN)^{1/2} \\
+  &\ll \frac{X}{\varphi(Q_0) R} + \frac{Q_0}{\varphi(Q_0)} \bigl(M N^{1/2} + M^{1/2} N\bigr) + \frac{Q_0^2 R}{\varphi(Q_0)} X^{1/2} \\
+  &\ll \frac{X \log\log X}{\varphi(Q_0)} \Bigl(\frac{1}{R} + D^{-1/2} + \frac{Q_0 Q_{\mathrm{tot}}}{X^{1/2}}\Bigr).
+\end{align*}
+Since $R \ge R_0$, $Q_0 Q_{\mathrm{tot}} \le X^{1/2 - \epsilon}$, and there are $O(\log X)$ dyadic intervals, summing over $R$ yields the first inequality.
+
+Finally, by Cauchy--Schwarz against the $3^{\omega(d_s)}$ divisor weights,
+\[
+  \sum_{d_s \le y} 3^{\omega(d_s)} |E(Q_0 d_s)|
+  \le \Bigl(\sum_{d_s \le y} 9^{\omega(d_s)} |E(Q_0 d_s)|\Bigr)^{1/2} \Bigl(\sum_{d_s \le y} |E(Q_0 d_s)|\Bigr)^{1/2}.
+\]
+Substituting the trivial bound $|E(Q_0 d_s)| \ll X (\log X)^{d + 2C + 1} / (Q_0 d_s)$ together with the divisor estimate $\sum_{d_s \le y} \mu^2(d_s) 9^{\omega(d_s)} / d_s \ll (\log X)^9$ into the first factor and the large-sieve bound into the second factor yields the stated $3^{\omega(d_s)}$-weighted bound.
+\end{proof}
+
+\begin{proposition}[Type-I Sums via Reflection and Parseval]\label{prop:typeI}
+Let $K \in \{F_m, K_m\}$ have degree $d = [K : \mathbb{Q}] \ge 1$, and let $\psi_j$ be a Hecke character of $K$ (either $\psi_j$ over $F_m$ with $j \in J_{\mathrm{osc}}$, or a non-principal component of $\Ind_{K_m}^{\mathbb{Q}}(\mathbf{1})$). Let $\Phi \in C_c^\infty((0, \infty))$ be a smooth bump supported in $[1/2, 5/2]$. For any integer $q \ge 1$ with $(u, q) = 1$ and any $N \ge 1$, consider the smoothed Type-I linear sum
+\[
+  \mathcal{S}_{\mathrm{I}}(N, u; q) \defeq \sum_{\mathfrak{B} \subset \mathcal{O}_K} \Phi\Bigl(\frac{N_{K/\mathbb{Q}}(\mathfrak{B})}{N}\Bigr) \psi_j(\mathfrak{B})\, \mathbf{1}_{u N_{K/\mathbb{Q}}(\mathfrak{B}) \equiv 1 \pmod{q}}.
+\]
+Suppose that for every primitive Dirichlet character $\chi^* \pmod{q^*}$ ($q^* \mid q$), the twisted $L$-function $L(s, \psi_j \otimes (\chi^* \circ N_{K/\mathbb{Q}}))$ is entire (as holds for all $j \in J_{\mathrm{osc}}$ over $F_m$ by Proposition~\ref{prop:schinzel-overlap}(c)). Then:
+\begin{enumerate}
+  \item[(a)] For every $d \ge 1$ and $\epsilon > 0$,
+  \[
+    \bigl|\mathcal{S}_{\mathrm{I}}(N, u; q)\bigr| \ll_{m, a, \Phi, \epsilon} \bigl(N^{1/2} + q^{(d - 1)/2}\bigr) (Nq)^\epsilon.
+  \]
+  Consequently, in any bilinear Type-I sum $\sum_{M < u \le 2M} \alpha_u \mathcal{S}_{\mathrm{I}}(N, u; q)$ with $MN \asymp X$, $|\alpha_u| \le \tau_d(u)(\log X)^C$, $N > X/D$, $D = X^{\theta + \epsilon}$, and $q \le X^{\theta - \epsilon}$, the error is $\ll_\epsilon X^{1 - \delta}/q$ for some $\delta > 0$ whenever $\theta < \min\bigl(\frac{1}{3}, \frac{2}{d+3}\bigr)$. In particular, for $d \ge 3$, this holds throughout $q \le X^{\theta_{\mathrm{rat}}(d) - \epsilon}$ with $\theta_{\mathrm{rat}}(d) = \frac{2}{2d+1} < \frac{2}{d+3}$.
+  \item[(b)] For $d = 1$ (and for the stem field $K_2 = \mathbb{Q}(\sqrt{a})$, where $\zeta_{K_2}(s) = \zeta(s)L(s, \chi_{a_0})$), classical P\'olya--Vinogradov / Mellin reflection over $\mathbb{Q}$ gives distribution exponent $\theta = \frac{1}{2} > \frac{2}{5} = \theta_{\mathrm{rat}}(2)$. For $F_m$ with $d = \varphi(m) = 2$ ($m \in \{3, 4, 6\}$), automorphic induction to weight-1 $\mathrm{GL}_2(\mathbb{Q})$ cusp forms (Fouvry~\cite{Fouvry1985}) likewise achieves $\theta = \frac{1}{2} > \frac{2}{5}$, while the pure Lemma~\ref{lem:hb-dichotomy} threshold $\theta = \frac{1}{3} - \epsilon$ yields $\frac{1}{m \cdot 2(1/3)} = \frac{3}{2m} = \frac{3}{4}\frac{\varphi(m)}{m}$.
+  \item[(c)] Averaging over rational sieve moduli $q = Q_0 d_s \le Q$ ($d_s \le y$) via the dual rational large sieve improves the admissible Type-I exponent for $d \ge 3$ from $\frac{2}{d+3}$ to $\min\bigl(\frac{1}{3}, \frac{2}{d+2}\bigr)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(a) Expanding the congruence $u N_{K/\mathbb{Q}}(\mathfrak{B}) \equiv 1 \pmod{q}$ in Dirichlet characters modulo $q$ and grouping each $\chi \pmod{q}$ by its primitive inducing character $\chi^* \pmod{q^*}$ ($q^* \mid q$), we have
+\[
+  \mathcal{S}_{\mathrm{I}}(N, u; q)
+  = \frac{1}{\varphi(q)} \sum_{q^* \mid q} \sideset{}{^*}\sum_{\chi^* \pmod{q^*}} \chi^*(u) \sum_{\substack{\mathfrak{B} \subset \mathcal{O}_K \\ (N\mathfrak{B}, q/q^*) = 1}} \Phi\Bigl(\frac{N\mathfrak{B}}{N}\Bigr) \Psi_{\chi^*}(\mathfrak{B}),
+\]
+where $\Psi_{\chi^*} \defeq \psi_j \otimes (\chi^* \circ N_{K/\mathbb{Q}})$. Expanding the coprimality condition $(N\mathfrak{B}, q/q^*) = 1$ via the ideal M\"obius function $\mu_K$ over squarefree ideals $\mathfrak{D} \mid \rad((q/q^*)\mathcal{O}_K)$ (note that there are at most $2^{d \omega(q)} \ll_{d, \epsilon} q^{\epsilon/3}$ such ideals $\mathfrak{D}$, each with $N\mathfrak{D} \mid (q/q^*)^d$), we obtain by Mellin inversion
+\[
+  \sum_{\substack{\mathfrak{B} \subset \mathcal{O}_K \\ (N\mathfrak{B}, q/q^*) = 1}} \Phi\Bigl(\frac{N\mathfrak{B}}{N}\Bigr) \Psi_{\chi^*}(\mathfrak{B})
+  = \sum_{\mathfrak{D} \mid \rad((q/q^*)\mathcal{O}_K)} \mu_K(\mathfrak{D}) \Psi_{\chi^*}(\mathfrak{D})\, I(\chi^*, N_{\mathfrak{D}}),
+\]
+where $N_{\mathfrak{D}} \defeq N / N\mathfrak{D}$ and
+\[
+  I(\chi^*, N_{\mathfrak{D}}) \defeq \frac{1}{2\pi i} \int_{(2)} \widetilde{\Phi}(s)\, N_{\mathfrak{D}}^s\, L(s, \Psi_{\chi^*})\, ds,
+  \qquad \widetilde{\Phi}(s) = \int_0^\infty \Phi(x) x^{s-1}\, dx \ll_{\Phi, A} (|t| + 1)^{-A}.
+\]
+Because $L(s, \Psi_{\chi^*})$ is entire, we may shift the contour to $\operatorname{Re}(s) = -\epsilon'$ ($\epsilon' = \epsilon/10$) with zero poles crossed and apply Hecke's functional equation~\cite[Chapter~5]{IwaniecKowalski2004}:
+\[
+  L(s, \Psi_{\chi^*}) = W(\Psi_{\chi^*})\, \mathfrak{Q}(\Psi_{\chi^*})^{1/2 - s}\, \frac{\gamma(1 - s, \overline{\Psi_{\chi^*}})}{\gamma(s, \Psi_{\chi^*})}\, L(1 - s, \overline{\Psi_{\chi^*}}),
+\]
+where $|W(\Psi_{\chi^*})| = 1$, the finite conductor satisfies $\mathfrak{Q}(\Psi_{\chi^*}) \ll_{m, a} (q^*)^d$, and $\gamma(s, \Psi_{\chi^*})$ is a product of $d$ Gamma factors. On $\operatorname{Re}(s) = -\epsilon'$, $L(1 - s, \overline{\Psi_{\chi^*}}) = \sum_{\mathfrak{B}'} \overline{\Psi_{\chi^*}(\mathfrak{B}')} (N\mathfrak{B}')^{s - 1}$ converges absolutely. Split this series at the dual cutoff
+\[
+  N_{\mathfrak{D}}^* \defeq \frac{(q^*)^d (|t| + 2)^d}{N_{\mathfrak{D}}} (Nq)^{\epsilon'},
+\]
+where $s = \sigma + it$. For the tail $N\mathfrak{B}' > N_{\mathfrak{D}}^*$, shifting the $s$-contour further left to $\operatorname{Re}(s) = -A_1$ (with $A_1 = \lceil 10/\epsilon' \rceil$) crosses no poles; by Stirling's formula $|\gamma(1 - s)/\gamma(s)| \ll (|t|+2)^{d(1/2 + A_1)}$, so the tail contributes at most
+\[
+  \int_{(-A_1)} |\widetilde{\Phi}(s)|\, \Bigl(\frac{(q^*)^d (|t|+2)^d}{N_{\mathfrak{D}} \cdot N_{\mathfrak{D}}^*}\Bigr)^{A_1} \bigl((q^*)^d (|t|+2)^d\bigr)^{1/2}\, |ds|
+  \ll (Nq)^{-10} \ll (Nq)^{-5}.
+\]
+For the finite head $N\mathfrak{B}' \le N_{\mathfrak{D}}^*$, the Gamma ratio $\gamma(1 - s)/\gamma(s)$ has no poles in the strip $-\epsilon' \le \operatorname{Re}(s) \le 1/2$ (since $\gamma(1 - s)$ has poles only at $\operatorname{Re}(s) \ge 1$ and $1/\gamma(s)$ is entire). Hence we may shift the head contour rightwards to $\operatorname{Re}(s) = 1/2$, where $\mathfrak{Q}(\Psi_{\chi^*})^{1/2 - s}$ has modulus $1$ and $|\gamma(1 - s)/\gamma(s)| = 1$ (since $1 - \overline{s} = s$ on $\operatorname{Re}(s) = 1/2$). Writing $s = 1/2 + it$, we obtain
+\[
+  I(\chi^*, N_{\mathfrak{D}})
+  = \frac{N_{\mathfrak{D}}^{1/2}}{2\pi} \int_{-\infty}^\infty \widetilde{\Phi}\Bigl(\frac{1}{2} + it\Bigr) W(\Psi_{\chi^*}) \frac{\gamma(\tfrac{1}{2}-it, \overline{\Psi_{\chi^*}})}{\gamma(\tfrac{1}{2}+it, \Psi_{\chi^*})} \sum_{N\mathfrak{B}' \le N_{\mathfrak{D}}^*} \frac{\overline{\Psi_{\chi^*}(\mathfrak{B}')}}{(N\mathfrak{B}')^{1/2 - it}}\, dt + O\bigl((Nq)^{-5}\bigr).
+\]
+Notice that $|W(\Psi_{\chi^*})\, \gamma(\tfrac{1}{2}-it)/\gamma(\tfrac{1}{2}+it)| = 1$ depends only on $(t, \chi^*)$ and not on $u$. For fixed $t$, $q^* \mid q$, and $\mathfrak{D}$, applying Cauchy--Schwarz over $\chi^* \pmod{q^*}$ and Parseval's orthogonality relation gives
+\begin{align*}
+  \Bigl|\frac{1}{\varphi(q)} \sideset{}{^*}\sum_{\chi^* \pmod{q^*}} \chi^*(u) \sum_{N\mathfrak{B}' \le N_{\mathfrak{D}}^*} \frac{\overline{\Psi_{\chi^*}(\mathfrak{B}')}}{(N\mathfrak{B}')^{1/2 - it}}\Bigr|
+  &\le \frac{\varphi(q^*)^{1/2}}{\varphi(q)} \Bigl(\sum_{\chi \pmod{q^*}} \Bigl|\sum_{n \le N_{\mathfrak{D}}^*} \frac{c_n(t) \overline{\chi(n)}}{n^{1/2}}\Bigr|^2\Bigr)^{1/2} \\
+  &\le \frac{\varphi(q^*)}{\varphi(q)} \Bigl(\sum_{\substack{1 \le n_1, n_2 \le N_{\mathfrak{D}}^* \\ n_1 \equiv n_2 \pmod{q^*}}} \frac{|c_{n_1}(t) c_{n_2}(t)|}{(n_1 n_2)^{1/2}}\Bigr)^{1/2},
+\end{align*}
+where $|c_n(t)| \le \tau_d(n) \ll_\epsilon n^{\epsilon/4}$. Splitting into diagonal ($n_1 = n_2$) and off-diagonal ($n_2 = n_1 + h q^*$ with $h \ge 1$) pairs yields
+\[
+  \sum_{\substack{1 \le n_1, n_2 \le N_{\mathfrak{D}}^* \\ n_1 \equiv n_2 \pmod{q^*}}} \frac{|c_{n_1}(t) c_{n_2}(t)|}{(n_1 n_2)^{1/2}}
+  \ll_\epsilon \Bigl(1 + \frac{N_{\mathfrak{D}}^*}{q^*}\Bigr) (N_{\mathfrak{D}}^*)^{\epsilon/2}.
+\]
+Multiplying by $N_{\mathfrak{D}}^{1/2}$ and using $\frac{\varphi(q^*)}{\varphi(q)} \ll_\epsilon \frac{q^*}{q} q^{\epsilon/4}$, $N_{\mathfrak{D}} = N/N\mathfrak{D}$, and $N_{\mathfrak{D}}^* \ll \frac{(q^*)^d (|t|+2)^d N\mathfrak{D}}{N} (Nq)^{\epsilon'}$ gives
+\[
+  \frac{q^*}{q} N_{\mathfrak{D}}^{1/2} \Bigl(1 + \frac{(q^*)^{d-1} N\mathfrak{D}}{N}\Bigr)^{1/2} (|t|+2)^{d/2} (Nq)^{\epsilon/2}
+  \le \Bigl(N^{1/2} + q^{(d-1)/2}\Bigr) (|t|+2)^{d/2} (Nq)^{\epsilon/2},
+\]
+because $q^* \le q$ and $N\mathfrak{D} \ge 1$. Integrating against $|\widetilde{\Phi}(\tfrac{1}{2}+it)| \ll (|t|+1)^{-d-10}$ and summing over at most $q^{\epsilon/3}$ choices of $(q^*, \mathfrak{D})$ proves the bound in~(a).
+
+In a bilinear Type-I sum $\sum_{M < u \le 2M} \alpha_u \mathcal{S}_{\mathrm{I}}(N, u; q)$ with $MN \asymp X$ and $N > X/D$, we have $M \ll D$. Multiplying by $M \ll D$ gives $M N^{1/2} \asymp X / N^{1/2} \ll (XD)^{1/2}$ and $M q^{(d-1)/2} \ll D q^{(d-1)/2}$. For $D = X^{\theta+\epsilon}$ and $q \le X^{\theta-\epsilon}$, we have $(XD)^{1/2} \ll X^{1-\delta}/q$ whenever $\frac{1+\theta}{2} < 1 - \theta$ (i.e.\ $\theta < 1/3$), and $D q^{(d-1)/2} \ll X^{1-\delta}/q$ whenever $\theta + \frac{d+1}{2}\theta < 1$ (i.e.\ $\theta < \frac{2}{d+3}$). Since $\frac{2}{2d+1} < \frac{2}{d+3}$ and $\frac{2}{2d+1} < \frac{1}{3}$ for all $d \ge 3$, the bound holds throughout $q \le X^{\theta_{\mathrm{rat}}(d) - \epsilon}$.
+
+(b) For $d = 1$ or $K_2 = \mathbb{Q}(\sqrt{a})$, P\'olya--Vinogradov / Mellin reflection over $\mathbb{Q}$ gives $q^{1/2 + \epsilon}$ per modulus (equivalent to $d=1$ in~(a)), yielding $\theta = \frac{1}{2} > \frac{2}{5} = \theta_{\mathrm{rat}}(2)$. For $F_m$ with $\varphi(m) = 2$ ($m \in \{3, 4, 6\}$), automorphic induction produces a cuspidal weight-$1$ $\mathrm{GL}_2(\mathbb{Q})$ Hecke eigenform whose shifted-convolution/Type-I level of distribution is $\theta = 1/2$ by Fouvry~\cite{Fouvry1985} and~\cite{IwaniecKowalski2004}; independently, substituting $\theta = 1/3$ directly into $\frac{1}{m} \cdot \frac{1/2}{\theta}$ yields $\frac{3}{2m} = \frac{3}{4} \frac{\varphi(m)}{m}$.
+
+(c) When averaging over $q = Q_0 d_s \le Q$ ($d_s \le y$), instead of applying Parseval separately to each $q^* \mid q$, we apply Cauchy--Schwarz over $q^* \le Q$ against the dual rational $\mathrm{GL}_1(\mathbb{Q})$ large sieve on the dual sum $\sum_{n \le N_{\mathfrak{D}}^*} c_n(t) \overline{\chi^*(n)} n^{-1/2}$ of length $N_{\mathfrak{D}}^* \ll Q^d (|t|+2)^d / N_{\mathfrak{D}}$. By Montgomery--Vaughan~\cite{MontgomeryVaughan1973},
+\[
+  \sum_{q^* \le Q} \frac{q^*}{\varphi(q^*)} \sideset{}{^*}\sum_{\chi^* \pmod{q^*}} \Bigl|\sum_{n \le N_{\mathfrak{D}}^*} \frac{c_n(t)\overline{\chi^*(n)}}{n^{1/2}}\Bigr|^2
+  \ll_\epsilon \bigl(N_{\mathfrak{D}}^* + Q^2\bigr) (N_{\mathfrak{D}}^*)^{\epsilon/2},
+\]
+so averaging over $d_s \le y$ replaces $(1 + q^{d-1}/N)^{1/2} N^{1/2} = N^{1/2} + q^{(d-1)/2}$ per modulus by $(Q^{d/2} + Q N^{1/2}) Q^\epsilon$ on average over $q \le Q$ (with the $1/\varphi(Q_0)$ factor preserved as in Proposition~\ref{prop:typeII}). Multiplying by $M \ll D = X^{\theta + \epsilon}$ and comparing with $X/Q$ yields the dual conditions $\theta + \frac{d}{2}\theta < 1 \iff \theta < \frac{2}{d+2}$ and $\frac{1+\theta}{2} + \theta < 1 \iff \theta < \frac{1}{3}$.
+\end{proof}
+
+\begin{proposition}\label{prop:rat-theta-balance}
+Define the rational-norm distribution exponent and stem-field sieve multiplier by
+\[
+  \theta_{\mathrm{rat}}(d) \defeq \frac{2}{2d + 1}, \qquad
+  M_{\mathrm{stem}}(m) \defeq \frac{1}{m} \cdot \frac{1/2}{\theta_{\mathrm{rat}}(m)}.
+\]
+Then:
+\begin{enumerate}
+  \item[(a)] For every integer $d \ge 1$, $\theta_{\mathrm{rat}}(d) = \bigl(1 - \theta_{\mathrm{rat}}(d)\bigr) \frac{2}{2d - 1}$.
+  \item[(b)] For every integer $d \ge 3$, $\theta_{\mathrm{rat}}(d) < \frac{1}{3}$.
+  \item[(c)] For every integer $m \ge 2$, $M_{\mathrm{stem}}(m) = \frac{2m + 1}{4m} \in \bigl(\frac{1}{2}, \frac{5}{8}\bigr]$.
+  \item[(d)] For every integer $m \ge 3$, $M_{\mathrm{stem}}(m) < \varphi(m)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(a) For $d \ge 1$, $2d + 1 \neq 0$ and $2d - 1 \neq 0$, and
+\[
+  \bigl(1 - \theta_{\mathrm{rat}}(d)\bigr) \frac{2}{2d - 1}
+  = \frac{2d - 1}{2d + 1} \cdot \frac{2}{2d - 1}
+  = \frac{2}{2d + 1} = \theta_{\mathrm{rat}}(d).
+\]
+(b) When $d \ge 3$, $2d + 1 \ge 7 > 6$, so $\theta_{\mathrm{rat}}(d) = \frac{2}{2d+1} < \frac{2}{6} = \frac{1}{3}$.
+
+(c) For $m \ge 2$, algebraic simplification gives $M_{\mathrm{stem}}(m) = \frac{1}{m} \cdot \frac{2m + 1}{4} = \frac{2m+1}{4m}$. Since $2m < 2m + 1$ and $4(2m + 1) = 8m + 4 \le 10m = 5 \cdot 2m$ for $m \ge 2$, we have $\frac{1}{2} < \frac{2m+1}{4m} \le \frac{5}{8}$.
+
+(d) For $m \ge 3$, $\varphi(m)$ is even and positive, so $\varphi(m) \ge 2 > \frac{5}{8} \ge M_{\mathrm{stem}}(m)$.
+\end{proof}
+
+\subsection{Uniform Hecke--Siegel--Walfisz Regime and Proof of \texorpdfstring{\DispSpec}{RationalNormHeckeDispersionSpec}}\label{subsec:sw-window}
+
+We now assemble Proposition~\ref{prop:typeII}, Proposition~\ref{prop:typeI}, and the effective zero-free regions of Stark~\cite{Stark1974} and Lagarias--Odlyzko~\cite{LagariasOdlyzko1977} to discharge the analytic dispersion bound \DispSpec.
+
+\begin{theorem}\label{thm:dispersion-spec}
+Let $a \ge 2$ be a non-perfect-power integer, let $m \ge 2$, and let $k, p \ge 1$ satisfy $m \mid 2k$. Put $d = \varphi(m)$ and $Q_0 = 2kp$ (or $Q_0 = 2k_0 p$ with $m \mid 2k_0$ in the prime-quotient regime). Let $y \le X^{\theta_{\mathrm{rat}}(d) - 3\epsilon}$ (or $y \le X^{1/3 - 3\epsilon}$ when $d = 2$ without $\mathrm{GL}_2$ induction), with $P$ a squarefree product of primes and $s$ the corresponding \texttt{SelbergSieve} over $F_m$ (with $\mathcal{A} = \{n \le X : n \equiv 1 \pmod{2kp},\, (n, ma) = 1\}$ and $w = w_{F_m}$, or $\mathcal{A} = \{(q-1)/(2k_0 p) : q \le X \text{ prime},\, q \equiv 1 \pmod{2k_0 p},\, q \nmid a\}$ and $w = 1$ in the prime-quotient regime). Let $J_{\mathrm{osc}}$ and $\delta_2$ be as in Proposition~\ref{prop:schinzel-overlap}(b), and set $\chi_j(n) = \bigl(\varphi(m) w_{F_m}(n)\bigr)^{-1} \sum_{N\mathfrak{A}=n} \operatorname{Re}(\psi_j(\mathfrak{A}))$ on $w_{F_m}(n) > 0$.
+
+Suppose $P_0 \ge 3$ satisfies $X \ge P_0^{A_0}$ ($A_0 \ge 1$) and $d \le c_0 (\log P_0)^{1/4} (\log\log P_0)^{-1/2}$ for a sufficiently small absolute constant $c_0 > 0$. Then for every $A \ge 1$:
+\begin{enumerate}
+  \item[(a)] \emph{(Unconditional Slow-Growth / Uniform Hecke--Siegel--Walfisz Window)} Whenever $Q_0 \le \exp\bigl(c_1 (\log X)^{1/2}\bigr)$ (in particular for any polylogarithmic $Q_0 \le (\log X)^{B_1}$) with $c_1 > 0$ sufficiently small, the dispersion bound \DispSpec\ holds unconditionally (with ineffective constant depending only on $a$ and $A$, independent of $m$) with
+  \[
+    E \ll_{A, a} \frac{X}{\varphi(2kp) (\log X)^A},
+  \]
+  and in the prime-quotient regime ($L \defeq X/(2k_0 p)$),
+  \[
+    E \ll_{A, a} \frac{L}{(\log L) (\log X)^A}.
+  \]
+  \item[(b)] \emph{(Averaged Polynomial Window $Q_0 \le X^{\eta_0}$)} If $Q_0 \le X^{\eta_0}$ with $\eta_0 > 0$ satisfying $2\eta_0 + \theta_{\mathrm{rat}}(d) < \frac{1}{2} - 4\epsilon$, then the same dispersion bounds hold unconditionally on average over $Q_0 \le X^{\eta_0}$ (and for every individual $Q_0$ conditionally on the absence of zeros of $L(s, \psi_j \otimes (\chi^* \circ N_{F_m/\mathbb{Q}}))$ in $\sigma > 1 - \frac{c(A) \log\log X}{\log X}$ for $q_0^* \mid Q_0$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+We treat both the general progression regime and the prime-quotient regime together. In the prime-quotient regime, every prime $q \le X$ with $q \equiv 1 \pmod{2k_0 p}$ automatically satisfies $q \equiv 1 \pmod{m}$ (since $m \mid 2k_0$), so $q$ splits completely in $F_m$ and $w_{F_m}(q) = 1$; higher-degree prime powers $r^f \le X$ ($f \ge 2$) contribute $O(X^{1/2})$ primes powers, each having $\tau(r^f - 1) \ll_\epsilon X^{\epsilon}$ divisors $d_s \le y$, yielding a total contribution $\ll_\epsilon X^{1/2 + \epsilon} \ll_A \frac{L}{(\log L)(\log X)^A}$ since $Q_0 \le X^{1/2 - 2\epsilon}$. By partial summation against $\log q$, both the rational remainder $R_{d_s}$ and the oscillatory sums $\sum_{d_s \mid n} w(n) \chi_j(n)$ reduce to bounding, for each $j \in J_{\mathrm{osc}}$ and for the non-principal rational/cyclotomic progressions,
+\begin{align*}
+  \Sigma_{\mathrm{rem}} &\defeq \sum_{\substack{d_s \le y \\ (d_s, Q_0) = 1}} \mu^2(d_s)\, 3^{\omega(d_s)} |R_{d_s}|, \\
+  \Sigma_{\mathrm{osc}, j} &\defeq \sum_{\substack{d_s \le y \\ (d_s, Q_0) = 1}} \mu^2(d_s)\, 3^{\omega(d_s)} \Bigl|\sum_{\substack{N\mathfrak{A} \le X \\ N\mathfrak{A} \equiv 1 \pmod{Q_0 d_s}}} \Lambda_{F_m}(\mathfrak{A}) \psi_j(\mathfrak{A})\Bigr|
+\end{align*}
+(or with $\Lambda_{F_m}$ replaced by $1$ in the un-primed progression $n \equiv 1 \pmod{2kp}$, where Type-I reflection Proposition~\ref{prop:typeI} applies directly without Vaughan decomposition). Note that for $n = (q-1)/(2k_0 p)$, the condition $d_s \mid n$ with $d_s \mid Q_0$ can also be absorbed by splitting $d_s = d_s' d_s''$ with $d_s'' \mid \rad(Q_0)$ and $(d_s', Q_0) = 1$: since $d_s''$ runs over divisors of $\rad(Q_0)$, replacing $Q_0$ by $Q_0 d_s'' \le Q_0 \rad(Q_0) \le Q_0^2$ preserves $Q_0^2 y \le X^{1/2 - \epsilon}$ and introduces at most $2^{\omega(Q_0)}$ sub-sums, or simply by incorporating $d_s''$ into the local conductor $q_0^* \mid Q_0 d_s''$.
+
+Applying Heath-Brown's identity~\cite{HeathBrown1982} of order $J = 4$ and Lemma~\ref{lem:hb-dichotomy} with $D = X^{\theta_{\mathrm{rat}}(d) + \epsilon}$ (noting $D^3 \le X$ for $d \ge 3$ by Proposition~\ref{prop:rat-theta-balance}(b), and taking $D = X^{1/3 - \epsilon}$ for $d = 2$ without $\mathrm{GL}_2$ induction, or $D = X^{\theta_{\mathrm{rat}}(d) + \epsilon}$ with $\mathrm{GL}_2$ induction) decomposes $\Sigma_{\mathrm{rem}}$ and $\Sigma_{\mathrm{osc}, j}$ into $O((\log X)^8)$ Type-I and Type-II sums.
+
+\emph{Step 1: Type-I sums and large-conductor Type-II sums ($d^* > R_0$).}
+For every Type-I sum, Proposition~\ref{prop:typeI} (together with Cauchy--Schwarz over $3^{\omega(d_s)}$ using $\sum_{d_s \le y} \mu^2(d_s) 9^{\omega(d_s)}/d_s \ll (\log X)^9$ as in Proposition~\ref{prop:typeII}) yields an error $\ll_A \frac{X}{Q_0 (\log X)^A}$ (and $\ll_A \frac{L}{(\log L)(\log X)^A}$ in the prime-quotient regime). For Type-II sums, choose $B \defeq 2A + d^2 + d + 20$ and set $R_0 \defeq (\log X)^B$. By Proposition~\ref{prop:typeII}, all primitive inducing characters $\chi^* \pmod{q_0^* d^*}$ with $d^* > R_0$ contribute at most $\ll_{A, a} \frac{X}{\varphi(Q_0) (\log X)^A}$.
+
+\emph{Step 2: Small-conductor Type-II sums ($d^* \le R_0$).}
+It remains to bound the Type-II bilinear sums (and prime-ideal sums) coming from primitive inducing characters $\chi^* \pmod{q^*}$ with $q^* = q_0^* d^*$, $q_0^* \mid Q_0$, and $d^* \le R_0 = (\log X)^B$. For each fixed $q^*$, the number of $d_s \le y$ divisible by $d^*$ gives $\sum_{r' \le y/d^*} \frac{3^{\omega(d^* r')}}{\varphi(Q_0 d^* r')} \ll \frac{3^{\omega(d^*)} (\log X)^3}{\varphi(Q_0) \varphi(d^*)}$. It therefore suffices to bound a single $\mu$-type or $\Lambda_K$-type factor sum $\sum_{N\mathfrak{A} \le M_1} \Lambda_{F_m}(\mathfrak{A}) \psi_j(\mathfrak{A}) \chi^*(N\mathfrak{A})$ (or with $\mu_{F_m}(\mathfrak{A})$) for $M_1 \ge X^{1/4}$ by $M_1 (\log X)^{-A_2}$ with $A_2 = A + d^2 + 10$.
+
+By Proposition~\ref{prop:schinzel-overlap}(c), $\Psi_{\chi^*} = \psi_j \otimes (\chi^* \circ N_{F_m/\mathbb{Q}})$ is non-principal for every $j \in J_{\mathrm{osc}}$ (and for the remainder $R_{d_s}$, the principal character has already been subtracted in $R_{d_s}$). Since $|\Delta_{F_m}| \le m^{\varphi(m)} \ll (d \log d)^d$ and $N_{F_m/\mathbb{Q}}(\mathfrak{f}(\Psi_{\chi^*})) \ll_{m,a} (q^*)^d$, the analytic conductor of $L(s, \Psi_{\chi^*})$ at height $|t| + 3$ satisfies
+\[
+  \mathfrak{Q}(\Psi_{\chi^*}, t) \ll_a \bigl(m^3 q^* (|t| + 3)\bigr)^d.
+\]
+By the effective zero-free regions of Stark~\cite{Stark1974} and Lagarias--Odlyzko~\cite{LagariasOdlyzko1977} (see also~\cite[Chapter~5]{IwaniecKowalski2004}), there exists an absolute constant $c_2 > 0$ such that $L(s, \Psi_{\chi^*})$ has no zeros in the region
+\[
+  \sigma > 1 - \frac{c_2}{d \log\bigl(\mathfrak{Q}(\Psi_{\chi^*}, t)\bigr)} \gg 1 - \frac{c_3}{d^2 \bigl(\log(m q^*) + \log(|t| + 3)\bigr)},
+\]
+except for at most one simple real zero $\beta_{\mathrm{exc}} < 1$ belonging to a real quadratic character $\Psi_{\mathrm{exc}}$ (the Landau--Page exceptional zero).
+
+Under the hypotheses of~(a), since $\log X \ge A_0 \log P_0$ and $d \le c_0 (\log P_0)^{1/4}\allowbreak (\log\log P_0)^{-1/2}$, we obtain
+\[
+  d^4 (\log\log X)^2 \ll c_0^4 A_0^{-1} \log X.
+\]
+Since $d^* \le (\log X)^{2A + d^2 + d + 20}$ and $m \ll d \log\log d$, we have
+\[
+  d^2 \log(m d^*) \ll d^4 \log\log X + d^2 A \log\log X \ll c_0^4 A_0^{-1} \frac{\log X}{\log\log X}.
+\]
+Similarly, since $q_0^* \mid Q_0$, $Q_0 \le \exp\bigl(c_1 (\log X)^{1/2}\bigr)$, and $d^2 \le c_0^2 (\log X)^{1/2} (\log\log X)^{-1}$, we obtain
+\[
+  d^2 \log q^* = d^2 \log q_0^* + d^2 \log d^* \le c_0^2 c_1 \frac{\log X}{\log\log X} + O\Bigl(c_0^4 A_0^{-1} \frac{\log X}{\log\log X}\Bigr).
+\]
+Choosing contour height $T = \exp\bigl(c_4 \frac{\sqrt{\log X}}{d}\bigr)$ in Perron's formula and shifting the contour into the zero-free region yields an error
+\[
+  M_1 \exp\Bigl(-\frac{c_5 \log X}{d^2 (\log q^* + \log T)}\Bigr) \ll M_1 (\log X)^{-A_2},
+\]
+provided $c_0, c_1$ are sufficiently small relative to $c_3, c_5$. For the at most one possible Landau--Page real zero $\beta_{\mathrm{exc}}$, the corresponding real character satisfies $\Psi_{\chi^*}^2 = \mathbf{1}$, so $\psi_{2j \bmod m} \otimes ((\chi^*)^2 \circ N_{F_m/\mathbb{Q}})$ is principal on $F_m$. By class field theory and Proposition~\ref{prop:schinzel-overlap}(a), $F_m(a^{2j/m}) \subseteq \mathbb{Q}^{\mathrm{ab}}$ forces $m / (2j, m) \in \{1, 2\}$ and hence $m_j = m / (j, m) \in \{1, 2, 4\}$. Consequently, $\psi_j$ factors through the relative norm $N_{F_m / F_0}$ to the fixed base field $F_0 = \mathbb{Q}$ (if $m_j \in \{1, 2\}$) or $F_0 = \mathbb{Q}(i)$ (if $m_j = 4$), of absolute degree $[F_0 : \mathbb{Q}] \le 2$ independent of $m$. By Artin induction over the abelian extension $F_m / F_0$, $L_{F_m}(s, \Psi_{\chi^*})$ factors into a product of $\mathrm{GL}_1(F_0)$ Hecke $L$-functions of conductor norm $\ll_a (m q^*)^2$, so $\beta_{\mathrm{exc}}$ is a real zero of a quadratic Hecke $L$-function over the fixed field $F_0 \in \{\mathbb{Q}, \mathbb{Q}(i)\}$. Applying Siegel's theorem~\cite{Stark1974,IwaniecKowalski2004} over $F_0$ with the fixed exponent $\epsilon_0 = 1/4$ (whose implied constant is completely independent of $m$ and $d$) gives $1 - \beta_{\mathrm{exc}} \gg_a (m q^*)^{-1/2} \ge \exp\bigl(-O((\log X)^{1/2})\bigr)$, so $(1 - \beta_{\mathrm{exc}}) \log M_1 \gg (\log X) \exp\bigl(-O((\log X)^{1/2})\bigr) \gg A_2 \log\log X$ and $M_1^{\beta_{\mathrm{exc}}} \ll M_1 (\log X)^{-A_2}$. Summing over $j \in J_{\mathrm{osc}}$ (multiplying by $\frac{1}{m} |J_{\mathrm{osc}}| \le 1$) establishes~(a).
+
+For~(b), when $Q_0 \le X^{\eta_0}$ is averaged over $Q_0$, the $q_0^*$-component is absorbed directly into the rational large sieve of Proposition~\ref{prop:typeII} (replacing $Q_{\mathrm{tot}} = Q_0 y$ and losing no $\varphi(Q_0)$ factor on average), while the remaining characters with $q^* \le (\log X)^B$ fall inside the window of~(a). For an individual $Q_0 \le X^{\eta_0}$, the same bound follows whenever no $L(s, \psi_j \otimes (\chi^* \circ N_{F_m/\mathbb{Q}}))$ ($q_0^* \mid Q_0$) vanishes in $\sigma > 1 - \frac{c(A) \log\log X}{\log X}$.
+\end{proof}
+
+% ============================================================================
+\section{Singular-Series Spike Flattening on Smooth Quotients and Repunit Applications}\label{sec:spike}
+% ============================================================================
+
+\subsection{Prime-Quotient Shifted Primes and the Odd-Prime Singular-Series Spike}\label{subsec:spike-setup}
+
+We now specialize to prime-quotient shifted primes
+\[
+  q = 2 k_0 p \ell + 1 \le X, \qquad \ell \text{ prime}, \qquad m \mid 2 k_0,
+\]
+where $p$ is an odd prime and $k_0 \ge 1$ is a smooth (e.g.\ primorial) multiplier divisible by $m/2$ (or $m$). Take
+\[
+  \mathcal{A} \defeq \Bigl\{n = \frac{q - 1}{2 k_0 p} : q \le X \text{ prime},\ q \equiv 1 \pmod{2 k_0 p},\ q \nmid a\Bigr\}
+\]
+with weights $w(n) = 1$, sifted for primality of $n = \ell$ using $P = \prod_{r \le \sqrt{y}} r$. For each prime $r \mid P$, the divisibility condition $r \mid n$ is equivalent to $q \equiv 1 \pmod{2 k_0 p r}$. By Dirichlet's theorem in progressions, the total mass is $\mathcal{X} = \frac{\Li(X)}{\varphi(2 k_0 p)}$ and the exact local density is
+\[
+  \nu(r) =
+  \begin{cases}
+    \dfrac{1}{r} & \text{if } r \mid 2 k_0 p, \\[8pt]
+    \dfrac{1}{r - 1} & \text{if } r \nmid 2 k_0 p,
+  \end{cases}
+  \qquad\text{so that}\qquad
+  1 + g(r) = \frac{1}{1 - \nu(r)} =
+  \begin{cases}
+    \dfrac{r}{r - 1} & \text{if } r \mid 2 k_0 p, \\[8pt]
+    \dfrac{r - 1}{r - 2} & \text{if } r \nmid 2 k_0 p.
+  \end{cases}
+\]
+Note that for $r = 2$, $2 \mid 2 k_0 p$ automatically, so $\nu(2) = 1/2$ and $1 + g(2) = 2$. Forming the Dirichlet series $\sum_{d \mid P^\infty} \mu^2(d) g(d) d^{-s}$ and comparing against $\zeta(s + 1)$ as $s \to 0^+$ yields
+\begin{align*}
+  \prod_{r} \bigl(1 + g(r) r^{-s}\bigr)\bigl(1 - r^{-(s+1)}\bigr)\Big|_{s = 0}
+  &= \prod_{\substack{r > 2 \\ r \nmid 2 k_0 p}} \frac{r - 1}{r - 2} \cdot \frac{r - 1}{r}
+  = \prod_{\substack{r > 2 \\ r \nmid 2 k_0 p}} \Bigl(1 - \frac{1}{(r - 1)^2}\Bigr)^{-1} \\
+  &= \frac{1}{C_2} \prod_{\substack{r > 2 \\ r \mid 2 k_0 p}} \Bigl(1 - \frac{1}{(r - 1)^2}\Bigr),
+\end{align*}
+where $C_2 \defeq \prod_{r > 2} \bigl(1 - (r - 1)^{-2}\bigr) \approx 0.6601618$ is the Hardy--Littlewood twin-prime constant. By a standard Tauberian contour shift at $s = 0$~\cite{Landau1915,HalberstamRichert1974} (recalling $\ell^2 \le y$ in $\mathcal{D}_y$),
+\[
+  G(s) = \sum_{\substack{\ell \mid P \\ \ell^2 \le y}} g(\ell)
+  \sim \frac{1}{2 C_2} \Bigl(\prod_{\substack{r > 2 \\ r \mid 2 k_0 p}} \Bigl(1 - \frac{1}{(r - 1)^2}\Bigr)\Bigr) \log y.
+\]
+Dividing $\mathcal{X} \sim \frac{X}{\varphi(2 k_0 p) \log X}$ by $G(s)$ and expanding $\varphi(2 k_0 p) = k_0 p \prod_{\substack{r > 2 \\ r \mid 2 k_0 p}} \frac{r - 1}{r}$, every factor $\frac{r-1}{r} \cdot \frac{(r-1)^2}{r(r-2)}$ collapses to $\frac{r-1}{r-2}$, producing the odd-prime singular-series spike:
+\begin{equation}\label{eq:spike-emergence}
+  \frac{\mathcal{X}}{G(s)} \sim \frac{2 C_2 X}{k_0 p (\log X)(\log y)} \prod_{\substack{r > 2 \\ r \mid 2 k_0 p}} \frac{r - 1}{r - 2}.
+\end{equation}
+Relative to the classical $\theta = 1/2$ Bombieri--Vinogradov level ($\log y = \frac{1}{2}\log X$, where $\frac{2}{\log y} = \frac{4}{\log X}$), setting the base bound
+\[
+  B_{\mathrm{base}} \defeq (1 + o(1)) \frac{4 C_2 X}{k_0 p (\log X)^2} \prod_{\substack{r > 2,\, r \mid p \\ r \nmid 2 k_0}} \frac{r - 1}{r - 2}
+\]
+and truncating at the cyclotomic rational-norm level $y = X^{\theta_{\mathrm{rat}}(\varphi(m)) - \epsilon}$ multiplies $\frac{\mathcal{X}}{G(s)}$ by the truncation penalty $\frac{1/2}{\theta_{\mathrm{rat}}(\varphi(m))} = \frac{2\varphi(m) + 1}{4}$ and the remaining primorial spike $\prod_{r \in S} \frac{r - 1}{r - 2}$ (where $S = \{r > 2 : r \mid m\}$ or $S = \{r > 2 : r \mid 2k_0\}$).
+
+\subsection{Uniform Spike Flattening and Master Closure Theorems}\label{subsec:spike-theorems}
+
+\begin{theorem}\label{thm:spike-flattening}
+\begin{enumerate}
+  \item[(a)] For every integer $m \ge 2$,
+  \[
+    \frac{2 \varphi(m) + 1}{4m} \le \frac{3}{4} \frac{\varphi(m)}{m}.
+  \]
+  \item[(b)] For every finite set $S$ of odd primes ($p \ge 3$ for all $p \in S$),
+  \[
+    \prod_{p \in S} \Bigl(\frac{p - 1}{p - 2} \cdot \frac{p - 1}{p}\Bigr) < 2.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(a) Since $m \ge 2$, we have $\varphi(m) \ge 1$ and $4m > 0$. Thus $2\varphi(m) + 1 \le 2\varphi(m) + \varphi(m) = 3\varphi(m)$, and dividing by $4m$ gives $\frac{2\varphi(m)+1}{4m} \le \frac{3}{4}\frac{\varphi(m)}{m}$.
+
+(b) If $S = \emptyset$, the empty product equals $1 < 2$. Assume now that $S \neq \emptyset$. For every odd prime $p \ge 3$, write $p = 2j + 1$ with $j = (p - 1)/2 \in \mathbb{Z}_{\ge 1}$. Then
+\[
+  \frac{p - 1}{p - 2} \cdot \frac{p - 1}{p}
+  = \frac{2j}{2j - 1} \cdot \frac{2j}{2j + 1}
+  = \frac{4j^2}{4j^2 - 1} > 1.
+\]
+Put $T \defeq \{(p - 1)/2 : p \in S\} \subseteq \{1, 2, \dots, N\}$, where $N \defeq \max T \ge 1$. Since $p \mapsto (p - 1)/2$ is injective on odd primes and every factor $\frac{4j^2}{4j^2 - 1} \ge 1$, enlarging $T$ to $\{1, 2, \dots, N\}$ gives
+\[
+  \prod_{p \in S} \Bigl(\frac{p - 1}{p - 2} \cdot \frac{p - 1}{p}\Bigr)
+  = \prod_{j \in T} \frac{4j^2}{4j^2 - 1}
+  \le \prod_{j = 1}^N \frac{4j^2}{4j^2 - 1}.
+\]
+We prove by induction on $N \ge 1$ that
+\[
+  \prod_{j = 1}^N \frac{4j^2}{4j^2 - 1} \le \frac{4N}{2N + 1}.
+\]
+For $N = 1$, both sides equal $4/3$. Assuming the bound holds for $N \ge 1$, we multiply by $\frac{4(N+1)^2}{4(N+1)^2 - 1} > 0$:
+\[
+  \prod_{j = 1}^{N+1} \frac{4j^2}{4j^2 - 1}
+  \le \frac{4N}{2N + 1} \cdot \frac{4(N + 1)^2}{4(N + 1)^2 - 1}
+  \le \frac{4(N + 1)}{2(N + 1) + 1},
+\]
+where the second inequality holds because all denominators are positive and clearing them yields the exact polynomial identity
+\[
+  4(N + 1)\bigl(4(N + 1)^2 - 1\bigr)(2N + 1) - 16 N (N + 1)^2 (2N + 3)
+  = 4(N + 1)(2N + 3) > 0.
+\]
+Finally, for every $N \ge 1$, $\frac{4N}{2N+1} < \frac{4N + 2}{2N + 1} = 2$.
+\end{proof}
+
+\begin{theorem}[Master Rational-Norm Kummer--Selberg Upper Bound]\label{thm:master}
+Let $s$ be a \texttt{SelbergSieve} datum, let $m \ge 1$ and $\delta_2 \ge 0$, and let $\mathrm{ind} : \mathbb{N} \to \mathbb{R}$ satisfy $\mathrm{ind}(n) \ge 0$ and $\mathrm{ind}(n) = \frac{\delta_2}{m} + \frac{1}{m}\sum_{j \in J_{\mathrm{osc}}} \chi_j(n)$ for all $n \in \mathcal{A}$. Suppose that \DispSpec\ holds with error bound $E \in \mathbb{R}$, namely
+\[
+  \frac{\delta_2}{m} \sum_{\substack{d \mid P \\ d \le y}} 3^{\omega(d)} |R_d|
+  + \frac{1}{m} \sum_{j \in J_{\mathrm{osc}}} \sum_{\substack{d \mid P \\ d \le y}} 3^{\omega(d)}
+    \Bigl|\sum_{\substack{n \in \mathcal{A} \\ d \mid n}} w(n)\, \chi_j(n)\Bigr| \le E.
+\]
+Then
+\[
+  \mathcal{S}_{\mathrm{Kum}}(\mathcal{A}, P; \mathrm{ind}) \le \frac{\delta_2}{m} \frac{\mathcal{X}}{G(s)} + E.
+\]
+\end{theorem}
+
+\begin{proof}
+Immediate by combining Theorem~\ref{thm:exchange} with the hypothesis \DispSpec.
+\end{proof}
+
+\begin{corollary}[Uniform Flattening on Smooth-Quotient Shifted Primes]\label{cor:flattening}
+Under the hypotheses of Theorem~\ref{thm:master} with $m \ge 2$, let $S$ be a finite set of odd primes ($p \ge 3$ for $p \in S$) and $B_{\mathrm{base}} \ge 0$ satisfy
+\[
+  \frac{\varphi(m)}{m} \le \prod_{p \in S} \frac{p - 1}{p}, \qquad
+  \frac{\mathcal{X}}{G(s)} \le B_{\mathrm{base}} \cdot \frac{2\varphi(m) + 1}{4} \cdot \prod_{p \in S} \frac{p - 1}{p - 2}.
+\]
+Then
+\[
+  \mathcal{S}_{\mathrm{Kum}}(\mathcal{A}, P; \mathrm{ind}) \le \frac{3}{2} \delta_2\, B_{\mathrm{base}} + E.
+\]
+\end{corollary}
+
+\begin{proof}
+Multiplying the second hypothesis by $1/m > 0$ and applying Theorem~\ref{thm:spike-flattening}(a) and~(b) together with $\varphi(m)/m \le \prod_{p \in S} \frac{p-1}{p}$ yields
+\begin{align*}
+  \frac{1}{m} \frac{\mathcal{X}}{G(s)}
+  &\le B_{\mathrm{base}} \cdot \frac{2\varphi(m) + 1}{4m} \prod_{p \in S} \frac{p - 1}{p - 2} \\
+  &\le B_{\mathrm{base}} \cdot \frac{3}{4} \frac{\varphi(m)}{m} \prod_{p \in S} \frac{p - 1}{p - 2} \\
+  &\le B_{\mathrm{base}} \cdot \frac{3}{4} \prod_{p \in S} \Bigl(\frac{p - 1}{p - 2} \cdot \frac{p - 1}{p}\Bigr) \\
+  &< \frac{3}{4} \cdot 2\, B_{\mathrm{base}} = \frac{3}{2} B_{\mathrm{base}}.
+\end{align*}
+Multiplying by $\delta_2 \ge 0$ and substituting into Theorem~\ref{thm:master} gives $\mathcal{S}_{\mathrm{Kum}}(\mathcal{A}, P; \mathrm{ind}) \le \frac{3}{2}\delta_2 B_{\mathrm{base}} + E$.
+\end{proof}
+
+\begin{remark}[Bonus Factor $1/2$ for Even $m$]
+When $2 \mid m$ and $S = \{r > 2 : r \mid m\}$ (as for primorials $m = 2\prod_{r \in S} r$), $\frac{\varphi(m)}{m} = \frac{1}{2}\prod_{r \in S} \frac{r-1}{r}$, which improves the constant in Corollary~\ref{cor:flattening} by an additional factor of $1/2$ to $\frac{3}{4}\delta_2 B_{\mathrm{base}} + E$. Moreover, as $S$ grows over all odd primes, $\prod_{r \in S} \frac{(r-1)^2}{r(r-2)} = \prod_{r \in S}(1 - (r-1)^{-2})^{-1} \to C_2^{-1} \approx 1.51478$, so the exact net multiplier $\frac{2\varphi(m)+1}{4m}\prod_{r \in S} \frac{r-1}{r-2}$ approaches $\frac{1}{4C_2} \approx 0.3787$ for even primorials (and $\frac{1}{2C_2} \approx 0.7574$ for odd primorials).
+\end{remark}
+
+Table~\ref{tab:primorial} exhibits exact numerical values of the Galois-closure multiplier $\frac{2m\varphi(m)+1}{4m}$, the un-sifted singular-series spike, the stem-field multiplier $\frac{2m+1}{4m}$, and the cyclotomic flattened net multiplier $\frac{2\varphi(m)+1}{4m}\prod_{r \mid m,\, r>2}\frac{r-1}{r-2}$ across primorial $m$.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact multipliers across primorial $m = 2 \prod_{r \in S} r$ ($S = \{r > 2 : r \mid m\}$), comparing Galois-closure truncation, the un-sifted spike, stem-field projection, and cyclotomic Kummer--Selberg flattening.}
+\label{tab:primorial}
+\vspace{4pt}
+\small
+\begin{tabular}{@{}rccccc@{}}
+\toprule
+$m$ & $\varphi(m)$ & \textbf{Galois $\frac{2m\varphi(m)+1}{4m}$} & \textbf{Spike $\prod_{r \in S}\frac{r-1}{r-2}$} & \textbf{Stem $\frac{2m+1}{4m}$} & \textbf{Net $\frac{2\varphi(m)+1}{4m}\prod_{r \in S}\frac{r-1}{r-2}$} \\
+\midrule
+$6$     & $2$    & $1.0417$    & $2.0000$ & $0.5417$ & $5/12 \approx 0.4167$ \\
+$30$    & $8$    & $4.0083$    & $2.6667$ & $0.5083$ & $17/45 \approx 0.3778$ \\
+$210$   & $48$   & $24.0012$   & $3.2000$ & $0.5012$ & $194/525 \approx 0.3695$ \\
+$2310$  & $480$  & $240.0001$  & $3.5556$ & $0.5001$ & $3844/10395 \approx 0.3698$ \\
+$30030$ & $5760$ & $2880.0000$ & $3.8788$ & $0.5000$ & $184336/495495 \approx 0.3720$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{corollary}[Base-$10$ Shifted-Prime Specialization]\label{cor:base-ten}
+Let $q$ be a prime with $q \neq 2$ and $q \neq 5$, and let $m \ge 1$ satisfy $m \mid q - 1$. Let $s$ be a \texttt{SelbergSieve} datum, $\zeta \in \mathbb{C}$ a primitive $m$-th root of unity, and $e : \mathbb{N} \to \mathbb{N}$ any integer-valued exponent map. Suppose \DispSpec\ holds for $\delta_2 = 1$, $J_{\mathrm{osc}} = \{1, \dots, m - 1\}$, $\chi_j(n) = \operatorname{Re}(\zeta^{j\, e(n)})$, and error $E \in \mathbb{R}$. Then:
+\begin{enumerate}
+  \item[(a)] $10 \not\equiv 0 \pmod{q}$ in $\mathbb{F}_q$.
+  \item[(b)] $\mathbf{1}_{10^{(q-1)/m} \equiv 1 \pmod{q}} = \frac{1}{m} \#\{x \in \mathbb{F}_q : x^m = 10\}$.
+  \item[(c)] $\mathcal{S}_{\mathrm{Kum}}\bigl(\mathcal{A}, P; \mathbf{1}_{m \mid e(\cdot)}\bigr) \le \frac{1}{m} \frac{\mathcal{X}}{G(s)} + E$.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+Since $q$ is prime and $q \neq 2, 5$, we have $q \nmid 10$, proving~(a). Part~(b) then follows directly from Lemma~\ref{lem:stem-dichotomy} applied to $a = 10 \in \mathbb{F}_q^\times$. For~(c), by Lemma~\ref{lem:kummer-ortho},
+\[
+  \mathbf{1}_{m \mid e(n)}
+  = \frac{1}{m} \sum_{j=0}^{m-1} \operatorname{Re}\bigl(\zeta^{j\, e(n)}\bigr)
+  = \frac{1}{m} + \frac{1}{m} \sum_{j=1}^{m-1} \operatorname{Re}\bigl(\zeta^{j\, e(n)}\bigr),
+\]
+and $\mathbf{1}_{m \mid e(n)} \ge 0$ for all $n \in \mathcal{A}$. Applying Theorem~\ref{thm:master} with $\delta_2 = 1$, $J_{\mathrm{osc}} = \{1, \dots, m-1\}$, and $\chi_j(n) = \operatorname{Re}(\zeta^{j\, e(n)})$ yields~(c).
+\end{proof}
+
+\begin{remark}[Remark 5.5: The $\mathrm{GL}_{\varphi(2k)}$ Voronoi Dual-Length Obstruction Across Generic Quotients]
+While Theorems~\ref{thm:dispersion-spec} and~\ref{thm:spike-flattening} show that rational-norm projection removes both the $\varphi(m)$ Galois-closure penalty and the odd-prime singular-series spike on individual pre-cyclotomic progressions $q = 2 k_0 p \ell + 1$ with slow-growing $m$, they do not improve the global Erd{\H{o}}s--Murty order $p \log p$~\cite{ErdosMurty1999} when averaging over generic smooth-free quotients $k \le K$. Indeed, if one attempts to average the Kummer--Hecke exchange across generic quotients $k \le K$ with $m = 2k$ (so that $d = \varphi(2k)$ grows linearly with $K$), any functional-equation or Voronoi dual-length transformation on $\mathrm{GL}_{\varphi(2k)}$ at modulus $D$ produces a dual length $D_{\mathrm{dual}} \asymp D^{\varphi(2k)} / X \gg X$ once $\varphi(2k)$ exceeds $\log X$, forcing $\theta_{\mathrm{rat}}(\varphi(2k)) \ll 1/K \to 0$. Even restricting to smooth moduli $m$ inside the slow-growth window $d = \varphi(m) \le c_0 (\log p)^{1/4}(\log\log p)^{-1/2}$ of Theorem~\ref{thm:dispersion-spec} yields only a convergent positive constant multiplier (such as $\frac{3}{2}$ in Corollary~\ref{cor:flattening} or $\frac{1}{4C_2}$) rather than an asymptotic reduction of the $p\log p$ order. Thus the infinitude of decimal or generalized repunit primes remains open.
+\end{remark}
+
+% ============================================================================
+\section{Zero-Axiom Mechanized Verification in Lean 4}\label{sec:lean}
+% ============================================================================
+
+To provide machine-checked assurance for the discrete, algebraic, combinatorial, and extremal sieve components of this work, we developed the standalone Lean~4 library \RNKS\ targeting Lean \texttt{v4.36.0} and \texttt{Mathlib v4.36.0} (all public declarations reside in \CoreLean).
+
+\paragraph{Architectural stratification and axiom discipline.}
+Because number-field Hecke $L$-function zero-free regions (Stark~\cite{Stark1974}, Lagarias--Odlyzko~\cite{LagariasOdlyzko1977}) and the rational multiplicative large sieve~\cite{Bombieri1965,MontgomeryVaughan1973} are not yet available in \texttt{Mathlib v4.36.0}, we enforce a strict epistemic separation across five layers:
+\begin{itemize}
+  \item \textbf{Layers 1--4 (16 public theorems):} 100\% unconditionally mechanized in Lean~4 with zero external hypotheses, covering the extremal closure of \SelbergMod~\cite{Mellendijk2024} (Layer~1), local stem-field $\{m, 0\}$ root-count dichotomy and Kummer character orthogonality (Layer~2), the rational-norm Kummer--Selberg exchange inequality (Layer~3), and the Heath-Brown interval dichotomy, distribution exponent balance, and uniform $< 2$ spike flattening (Layer~4).
+  \item \textbf{Layer 5 (3 public theorems):} The master closure theorems (Theorem~\ref{thm:master} and Corollaries~\ref{cor:flattening}--\ref{cor:base-ten}) accept the complex-analytic remainder bound as an explicit \texttt{Prop} parameter \DispSpec, rather than asserting an unproved \texttt{axiom}.
+\end{itemize}
+
+Running \texttt{lake build} succeeds with zero errors, zero warnings, and zero occurrences of \texttt{sorry} or \texttt{admit}. Executing the audit script \texttt{lake env lean scripts/AxiomAudit.lean} confirms via \texttt{\#print axioms} that every single one of the 19 public theorems depends exclusively on Lean's three standard foundational axioms:
+\[
+  \texttt{\{propext, Classical.choice, Quot.sound\}}.
+\]
+Table~\ref{tab:lean-map} gives the complete bijection between the numbered results of this manuscript and their mechanized counterparts in \CoreLean.
+
+\begin{table}[htbp]
+\centering
+\caption{Complete correspondence between manuscript statements and Lean 4 declarations in \CoreLean.}
+\label{tab:lean-map}
+\vspace{4pt}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}ll>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Paper Reference} & \textbf{Layer / Status} & \textbf{Lean 4 Declaration(s)} \\
+\midrule
+Proposition~\ref{prop:gain-opt}(a) & Layer 1 (Unconditional) & \texttt{selbergGainSum\ub ge\ub one}, \texttt{selbergGainSum\ub pos} \\
+Proposition~\ref{prop:gain-opt}(b) & Layer 1 (Unconditional) & \texttt{selbergOptWeights\ub one\ub and\ub support}, \texttt{upperMoebius\ub lambdaSquared\ub selbergOptWeights} \\
+Theorem~\ref{thm:mainsum} & Layer 1 (Unconditional) & \texttt{selberg\ub mainSum\ub optWeights\ub eq\ub inv\ub gainSum} \\
+Theorem~\ref{thm:abs-wd} & Layer 1 (Unconditional) & \texttt{abs\ub selbergOptWeights\ub le\ub one} \\
+Theorem~\ref{thm:level-bound} & Layer 1 (Unconditional) & \texttt{selberg\ub sieve\ub fundamental\ub level\ub bound} \\
+Lemma~\ref{lem:stem-dichotomy} & Layer 2 (Unconditional) & \texttt{stem\ub field\ub degree\ub one\ub root\ub dichotomy}, \texttt{stem\ub field\ub degree\ub one\ub root\ub dichotomy\ub real} \\
+Lemma~\ref{lem:kummer-ortho} & Layer 2 (Unconditional) & \texttt{kummer\ub character\ub orthogonality\ub indicator}, \texttt{\_mul}, \texttt{\_re} \\
+Theorem~\ref{thm:exchange} & Layer 3 (Unconditional) & \texttt{kummer\ub selberg\ub rational\ub norm\ub exchange\ub bound} \\
+Lemma~\ref{lem:hb-dichotomy} & Layer 4 (Unconditional) & \texttt{heath\ub brown\ub typeI\ub typeII\ub interval\ub dichotomy} \\
+Proposition~\ref{prop:rat-theta-balance} & Layer 4 (Unconditional) & \texttt{rational\ub norm\ub distribution\ub level\ub and\ub stem\ub multiplier} \\
+Theorem~\ref{thm:spike-flattening} & Layer 4 (Unconditional) & \texttt{cyclotomic\ub hecke\ub primorial\ub spike\ub flattening} \\
+Theorem~\ref{thm:master} & Layer 5 (\texttt{Prop} spec) & \texttt{rational\ub norm\ub kummer\ub sieve\ub master\ub theorem} \\
+Corollary~\ref{cor:flattening} & Layer 5 (\texttt{Prop} spec) & \texttt{rational\ub norm\ub kummer\ub sieve\ub flattening\ub corollary} \\
+Corollary~\ref{cor:base-ten} & Layer 5 (\texttt{Prop} spec) & \texttt{base\ub ten\ub shifted\ub prime\ub kummer\ub sieve\ub bound} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Acknowledgements and Code Availability.}
+The mechanized companion library builds directly on \SelbergMod, contributed to \texttt{mathlib4} by Arend Mellendijk~\cite{Mellendijk2024}, and we thank the \texttt{mathlib4} community for maintaining the number-theoretic infrastructure used in our formalization. The complete Lean~4 source code, \texttt{lakefile.lean}, \LaTeX\ manuscript source, and axiom audit script are publicly available in the directory \emph{Rational-Norm Projected Kummer--Selberg Sieves} of the repository:
+\begin{center}
+  \url{\GithubRepoURL}
+\end{center}
+
+% ============================================================================
+% BIBLIOGRAPHY (Exact 23 pre-verified references)
+% ============================================================================
+\begin{thebibliography}{99}
+
+\bibitem{Aramata1933}
+H. Aramata, \emph{{\"U}ber die Teilbarkeit der Zetafunktionen}, Proc. Imp. Acad. Tokyo \textbf{9} (1933), no. 2, 31--34.
+
+\bibitem{Bombieri1965}
+E. Bombieri, \emph{On the large sieve}, Mathematika \textbf{12} (1965), 201--225.
+
+\bibitem{Brauer1947}
+R. Brauer, \emph{On the zeta-functions of algebraic number fields}, Amer. J. Math. \textbf{69} (1947), 243--250.
+
+\bibitem{ErdosMurty1999}
+P. Erd{\H{o}}s and M. R. Murty, \emph{On the order of $a \pmod p$}, in \emph{Number Theory (Ottawa, ON, 1996)}, CRM Proc. Lecture Notes, vol. 19, Amer. Math. Soc., Providence, RI, 1999, pp. 87--97.
+
+\bibitem{Fouvry1985}
+{\'E}. Fouvry, \emph{Th{\'e}or{\`e}me de Brun--Titchmarsh; application au th{\'e}or{\`e}me de Fermat}, Invent. Math. \textbf{79} (1985), no. 3, 383--407.
+
+\bibitem{FriedlanderIwaniec2010}
+J. Friedlander and H. Iwaniec, \emph{Opera de Cribro}, Amer. Math. Soc. Colloq. Publ., vol. 57, Amer. Math. Soc., Providence, RI, 2010.
+
+\bibitem{HalberstamRichert1974}
+H. Halberstam and H.-E. Richert, \emph{Sieve Methods}, London Math. Soc. Monographs, no. 4, Academic Press, London--New York, 1974.
+
+\bibitem{HeathBrown1982}
+D. R. Heath-Brown, \emph{Prime numbers in short intervals and a generalized Vaughan identity}, Canad. J. Math. \textbf{34} (1982), no. 6, 1365--1377.
+
+\bibitem{HeathBrown2002}
+D. R. Heath-Brown, \emph{Lectures on sieves}, preprint (2002), arXiv:math/0209360.
+
+\bibitem{IwaniecKowalski2004}
+H. Iwaniec and E. Kowalski, \emph{Analytic Number Theory}, Amer. Math. Soc. Colloq. Publ., vol. 53, Amer. Math. Soc., Providence, RI, 2004.
+
+\bibitem{Koukoulopoulos2019}
+D. Koukoulopoulos, \emph{The Distribution of Prime Numbers}, Grad. Stud. Math., vol. 203, Amer. Math. Soc., Providence, RI, 2019.
+
+\bibitem{LagariasOdlyzko1977}
+J. C. Lagarias and A. M. Odlyzko, \emph{Effective versions of the Chebotarev density theorem}, in \emph{Algebraic Number Fields: $L$-functions and Galois Properties (Proc. Sympos., Univ. Durham, Durham, 1975)}, Academic Press, London, 1977, pp. 409--464.
+
+\bibitem{Landau1915}
+E. Landau, \emph{{\"U}ber die Anzahl der Gitterpunkte in gewissen Bereichen. (Zweite Abhandlung)}, Nachr. Ges. Wiss. G{\"o}ttingen, Math.-Phys. Kl. (1915), 209--243.
+
+\bibitem{Mellendijk2024}
+A. Mellendijk, \emph{Formalization of the Selberg sieve in Lean 4 (\texttt{Mathlib.NumberTheory.SelbergSieve})}, The \texttt{mathlib4} Community Repository (\texttt{v4.36.0}), 2024.
+
+\bibitem{Montgomery1971}
+H. L. Montgomery, \emph{Topics in Multiplicative Number Theory}, Lecture Notes in Math., vol. 227, Springer-Verlag, Berlin--New York, 1971.
+
+\bibitem{MontgomeryVaughan1973}
+H. L. Montgomery and R. C. Vaughan, \emph{The large sieve}, Mathematika \textbf{20} (1973), 119--134.
+
+\bibitem{MurtyMurty1987}
+M. R. Murty and V. K. Murty, \emph{A variant of the Bombieri--Vinogradov theorem}, in \emph{Number Theory (Montreal, Que., 1985)}, CMS Conf. Proc., vol. 7, Amer. Math. Soc., Providence, RI, 1987, pp. 243--272.
+
+\bibitem{MurtyPetersen2013}
+M. R. Murty and K. L. Petersen, \emph{A Bombieri--Vinogradov theorem for all number fields}, Trans. Amer. Math. Soc. \textbf{365} (2013), no. 9, 4987--5032.
+
+\bibitem{Schinzel1977}
+A. Schinzel, \emph{Abelian binomials, power residues and exponential congruences}, Acta Arith. \textbf{32} (1977), no. 3, 245--274; Addendum, ibid. \textbf{36} (1980), no. 1, 101--104.
+
+\bibitem{Selberg1947}
+A. Selberg, \emph{On an elementary method in the theory of primes}, Norske Vid. Selsk. Forh., Trondhjem \textbf{19} (1947), no. 18, 64--67.
+
+\bibitem{Stark1974}
+H. M. Stark, \emph{Some effective cases of the Brauer--Siegel theorem}, Invent. Math. \textbf{23} (1974), 135--152.
+
+\bibitem{Uchida1975}
+K. Uchida, \emph{On Artin $L$-functions}, T{\^o}hoku Math. J. (2) \textbf{27} (1975), 75--81.
+
+\bibitem{Wilson1969}
+R. J. Wilson, \emph{The large sieve in algebraic number fields}, Mathematika \textbf{16} (1969), 189--204.
+
+\end{thebibliography}
+
+\end{document}
