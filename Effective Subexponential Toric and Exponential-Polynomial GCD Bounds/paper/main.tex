@@ -1,0 +1,1010 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs,array,tabularx}
+\usepackage{xcolor,listings,url}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+% ============================================================================
+% AUTHOR & REPOSITORY METADATA
+% ============================================================================
+\newcommand{\PaperAuthorName}{Yanze Zhang}
+\newcommand{\PaperAuthorAffiliation}{Shenzhen University}
+\newcommand{\PaperAuthorEmail}{LittleTina098@163.com}
+\newcommand{\GithubRepoURL}{https://github.com/XuJiuqingOfficial/math}
+
+% ============================================================================
+% PAGE GEOMETRY & AMS-STYLE ENVIRONMENTS (Pre-installed MiKTeX safe)
+% ============================================================================
+\setlength{\textwidth}{6.1in}
+\setlength{\textheight}{8.7in}
+\setlength{\oddsidemargin}{0.2in}
+\setlength{\evensidemargin}{0.2in}
+\setlength{\topmargin}{-0.25in}
+\setlength{\emergencystretch}{1.5em}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newenvironment{remark}[1][Remark]{\par\medskip\noindent\textbf{#1.}\ }{\par\medskip}
+\newenvironment{definition}[1][Definition]{\par\medskip\noindent\textbf{#1.}\ }{\par\medskip}
+\newenvironment{proof}[1][Proof]{\par\smallskip\noindent\textit{#1.}\ }{\hfill$\square$\par\medskip}
+
+\newcommand{\defeq}{\mathrel{:=}}
+\newcommand{\ub}{\_\allowbreak}
+\newcommand{\TCRLib}{\texttt{Toric\allowbreak Cyclic\allowbreak Resultant\allowbreak Gcd}}
+\newcommand{\TCRCore}{\texttt{Toric\allowbreak Cyclic\allowbreak Resultant\allowbreak Gcd/\allowbreak Core.lean}}
+
+\DeclareMathOperator{\ord}{ord}
+\DeclareMathOperator{\Res}{Res}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\lcm}{lcm}
+\DeclareMathOperator{\adj}{adj}
+\DeclareMathOperator{\sgn}{sgn}
+
+\title{\textbf{Effective Subexponential Greatest Common Divisor Bounds for Moving Exponential Polynomials and Toric Orbits Without the Subspace Theorem}}
+
+\author{
+  \PaperAuthorName\thanks{\PaperAuthorAffiliation. Email: \texttt{\PaperAuthorEmail}.}
+}
+
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish completely effective, subexponential upper bounds for greatest common divisors of moving exponential polynomials and multivariate toric orbits against $a^p - 1$, as well as against non-unit quadratic Lucas sequences $U_p(P_L, Q_L)$, without appealing to Schmidt's Subspace Theorem or Arakelov intersection theory. Combining a purely elementary modular Dirichlet pigeonhole approximation at threshold $B_d(p) = \lfloor p^{d/(d+1)} \rfloor$ with an integer $a$-circulant resultant matrix $M_R \in M_{D \times D}(\mathbb{Z})$ ($1 \le D \le B_d$), we eliminate both the $(d)^{d/2}$ Hadamard inflation factor and the ineffectivity of exceptional subspace heights. When the base $a \ge 2$ admits a prime divisor $\ell$ with $v_\ell(a) = 1$, a finite valuation-collision carry-merging induction removes arbitrary $\ell$-divisible coefficients and resonant exponent configurations, yielding effective subexponential bounds for slowly growing weights $w(p) = o\bigl(\frac{\log p}{\log\log\log p}\bigr)$ in the $\ell$-coprime regime and $w(p) \le c\sqrt{\log p}$ in the general regime, as well as polynomial-weight box bounds $|U| = o(p^{d/(d+1)})$ and dimension--degree decoupling for multivariate toric polynomials. For quadratic Lucas sequences $U_p(P_L, Q_L)$ with $\gcd(P_L, Q_L) = 1$, finite Hensel lifting modulo $\ell^N$ coupled with a homogeneous circulant resultant over $\mathbb{Z}[X]/(X^2 - P_L X + Q_L)$ establishes an effective bound $(wH)^{2B_{w-1}}(|P_L| + |Q_L|)^{6B_{w-1}}$ whenever $|Q_L| \ge 2$. Conversely, on the unit torus $U_p(7,1)$ we construct explicit non-degenerate four-term sums of fixed height $H=8$ whose norm shares the exponentially growing Fibonacci factor $F_{2p}$ with $U_p(7,1)$, demonstrating a sharp arithmetic dichotomy between $|Q_L| \ge 2$ and $|Q_L| = 1$. All five layers of the theory---comprising 18 public theorems and structural lemmas---are 100\% unconditionally formalized in Lean~4 (\texttt{v4.36.0}) with zero custom axioms.
+\end{abstract}
+
+\noindent\textbf{MSC 2020:} Primary 11J87, 11B37; Secondary 11D61, 11J25, 11Y40, 68V20.\\
+\textbf{Keywords:} Greatest common divisors, exponential polynomials, simultaneous Diophantine approximation, circulant resultants, Lucas sequences, repunit divisors, Lean 4 formalization.
+
+% ============================================================================
+\section{Introduction}\label{sec:intro}
+% ============================================================================
+
+\subsection{Arithmetic Background}\label{subsec:background}
+
+Upper bounds for greatest common divisors of exponential expressions lie at the crossroads of Diophantine approximation, multiplicative number theory, and unlikely intersections on algebraic tori. In a landmark paper, Bugeaud, Corvaja, and Zannier~\cite{BugeaudCorvajaZannier2003} proved that for any multiplicatively independent integers $a, b \ge 2$ and any $\varepsilon > 0$,
+\begin{equation}\label{eq:bcz}
+  \gcd(a^n - 1, b^n - 1) \le \exp(\varepsilon n)
+\end{equation}
+for all sufficiently large $n \ge 1$. Their proof built on earlier applications of Schmidt's Subspace Theorem~\cite{Schmidt1972} to linear recurrence sequences and rational functions at $S$-unit points by Corvaja and Zannier~\cite{CorvajaZannier2002Compos,CorvajaZannier2002Invent,CorvajaZannier2005}. Subsequent geometric formulations by Silverman~\cite{Silverman2005}, Zannier~\cite{Zannier2012}, and Levin~\cite{Levin2019} interpreted $\log \gcd(a^n - 1, b^n - 1)$ as a height pairing on blowups of $\mathbb{G}_m^2$ along the identity $(1,1)$, governed by Vojta's conjecture. Moving beyond fixed target polynomials $F(X,Y) = 0$ to \emph{moving targets} $F_n(a^n, b^n)$ whose exponents or coefficients vary with $n$, Grieve and Wang~\cite{GrieveWang2021} obtained subexponential GCD bounds for moving targets and linear recurrence sequences using quantitative versions of the Subspace Theorem, while Barroero, Capuano, M\'erai, Ostafe, and Sha~\cite{BarroeroCapuanoMeraiOstafeSha2022} studied multiplicative dependence and isolation phenomena for algebraic numbers on toric orbits.
+
+A structurally distinct---yet equally fundamental---family of moving-target GCD problems arises on a \emph{single-rank} multiplicative orbit modulo $a^p - 1$, where $p$ is a large prime and the target is a sparse moving exponential polynomial
+\begin{equation}\label{eq:moving-exp}
+  \Sigma(\mathbf{u}) \defeq \sum_{j=0}^{w-1} c_j a^{u_j}, \qquad 0 \le u_0 < u_1 < \dots < u_{w-1} < p,
+\end{equation}
+with nonzero integer coefficients $|c_j| \le H$, or more generally a multivariate polynomial $F(a^{u_1}, \dots, a^{u_d})$ evaluated along a moving exponent tuple $\mathbf{u} = (u_1, \dots, u_d) \in \mathbb{N}^d$. Bounding $\gcd(\Sigma(\mathbf{u}), a^p - 1)$ governs, for example, whether divisors of generalized repunits $R_a(p) = (a^p - 1)/(a - 1)$ can admit sparse base-$a$ expansions of bounded or slowly growing Hamming weight $w$, as well as the arithmetic complexity of divisors of Lucas sequences $U_p(P_L, Q_L)$ in quadratic fields.
+
+\subsection{The Effectivity and Growing-Weight Barriers}\label{subsec:barriers}
+
+When one attempts to bound $\gcd(\Sigma(\mathbf{u}), a^p - 1)$ via the classical Diophantine machinery, two principal obstructions immediately intervene:
+
+\begin{enumerate}
+  \item \textbf{Ineffectivity of exceptional subspace heights.} Both qualitative formulations of the Subspace Theorem~\cite{Schmidt1972,CorvajaZannier2005,Levin2019,GrieveWang2021} and quantitative versions such as Evertse--Schlickewei~\cite{EvertseSchlickewei2002} bound the \emph{number} of exceptional proper subspaces containing large solutions, but provide no effective upper bound on the \emph{heights} of those subspaces. Consequently, any GCD estimate derived from the Subspace Theorem leaves the threshold $p \ge p_0(\varepsilon, a, w, H)$---or the exceptional set of exponents $\mathbf{u}$---completely ineffective. Moreover, when $a^p - 1$ shares a prime factor $q$ with $\Sigma(\mathbf{u})$, the condition that $q$ is large does not by itself force the tuple $(a^{u_0}, \dots, a^{u_{w-1}})$ away from every hyperplane without an effective non-degeneracy certificate.
+
+  \item \textbf{Collapse under growing sparsity weight $w(p) \to \infty$ and Arakelov harmonic loss.} Quantitative Subspace Theorem bounds incur factors doubly exponential in the ambient dimension $w$ (typically $\exp(O(w^3))$ or worse in~\cite{EvertseSchlickewei2002}), rendering them inapplicable when the number of terms $w = w(p)$ diverges even logarithmically with $p$.
+
+  In an important recent breakthrough toward effectivizing unlikely intersections in powers of $\mathbb{G}_m$, Campagna and Dill~\cite[Theorem~5.6]{CampagnaDill2026} replaced the Subspace Theorem with a coordinate-by-coordinate pigeonhole argument combined with the arithmetic B\'ezout inequality of Bost, Gillet, and Soul\'e~\cite{BostGilletSoule1994}. However, as Campagna and Dill explicitly observe, two structural limitations persist in that geometric approach:
+  \begin{itemize}
+    \item \emph{Single-prime (multiplicity-free) control:} Arithmetic B\'ezout bounds estimate the height of a reduced hypersurface intersection and therefore control only the \emph{radical} or individual prime ideals dividing the intersection, rather than the full integer $\gcd$ weighted by prime-power multiplicities.
+    \item \emph{Harmonic accumulation across codimension:} Iterating coordinate-by-coordinate pigeonhole elimination over $w-1$ steps accumulates exponents along the partial harmonic sum $\sum_{j=2}^{w} \frac{1}{j}$. At codimension $2$ ($w=3$), this yields the non-trivial exponent $\frac{1}{2} + \frac{1}{3} = \frac{5}{6} < 1$ (matching the $N^{\frac{1}{n} + \frac{1}{n-1}}$ threshold of~\cite[Theorem~5.6]{CampagnaDill2026} at $n=3$), whereas at $w = 4$ the harmonic sum crosses unity ($\frac{1}{2} + \frac{1}{3} + \frac{1}{4} = \frac{13}{12} > 1$), so the method breaks down past $w = 3$.
+  \end{itemize}
+\end{enumerate}
+
+The central observation of the present paper is that when the exponents share a single-rank base $a$ modulo $a^p - 1$ (or a non-unit quadratic characteristic polynomial), one does not need either the Subspace Theorem or Arakelov height theory. Instead, a \emph{single shared modular denominator} $1 \le D \le B_d(p) \defeq \lfloor p^{d/(d+1)} \rfloor$ obtained from finite Dirichlet pigeonhole approximation collapses the multivariate toric relation into a univariate $a$-circulant resultant matrix $M_R \in M_{D \times D}(\mathbb{Z})$. Non-vanishing of $\det(M_R)$ is guaranteed by an elementary $\ell$-adic valuation lock on cyclic shift permutations, and $|\det(M_R)|$ is bounded directly by fractional-power column $L^1$-weighting without Minkowski's Second Theorem or Hadamard's determinant inequality.
+
+Table~\ref{tab:method-comparison} contrasts the structural properties of the Subspace-Theorem method, the Campagna--Dill arithmetic B\'ezout method, and the cyclic $a$-circulant resultant method developed here.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of methods for bounding greatest common divisors of moving $w$-term exponential sums modulo $a^p - 1$ (or toric intersections).}
+\label{tab:method-comparison}
+\vspace{4pt}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}lccc>{\raggedright\arraybackslash}Xc@{}}
+\toprule
+\textbf{Method} & \textbf{Effectivity} & \textbf{Multiplicity} & \textbf{Exponent Order} & \textbf{Max Weight $w(p)$} & \textbf{Lean~4} \\
+\midrule
+Subspace Thm.~\cite{CorvajaZannier2005,GrieveWang2021} & Ineffective & Full $\gcd$ & $\varepsilon p$ ($\forall \varepsilon > 0$) & Fixed $w = O(1)$ & None \\[4pt]
+Arithmetic B\'ezout~\cite{CampagnaDill2026} & Effective & Prime-ideal rad. & $N^{\frac{1}{n}+\frac{1}{n-1}}$ ($w=3$) & $w \le 3$ ($\sum_{j=2}^w \frac{1}{j} < 1$) & None \\[4pt]
+$a$-Circulant (This paper) & Effective & Full $\gcd$ & $O_{a,H}\bigl(p^{1-1/w}\bigr)$ & $o\bigl(\tfrac{\log p}{\log\log\log p}\bigr)$ / $c\sqrt{\log p}$; $|U| = o(p^{\frac{d}{d+1}})$ (box) & 100\% uncond. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Main Results}\label{subsec:main-results}
+
+For integers $p \ge 2$ and $d \ge 1$, set the Dirichlet approximation bound
+\begin{equation}\label{eq:Bd-def}
+  B_d(p) \defeq \left\lfloor p^{\frac{d}{d+1}} \right\rfloor.
+\end{equation}
+Notice that $B_d(p)$ is characterized purely arithmetically as the unique integer $B \ge 1$ satisfying $B^{d+1} \le p^d < (B+1)^{d+1}$, and satisfies $1 \le B_d(p) < p$ whenever $p \ge 2$ (Lemma~\ref{lem:dirichlet-spec}).
+
+Our first main theorem gives completely explicit, subexponential upper bounds for moving univariate exponential polynomials without any dimensional $d^{d/2}$ inflation factor or prime threshold.
+
+\begin{theorem}[Moving univariate exponential polynomials]\label{thm:moving-univariate}
+Let $a \ge 2$ be an integer, $\ell$ a prime divisor of $a$, $p$ a prime, $w \ge 2$, and $H \ge 1$. Let $0 \le u_0 < u_1 < \dots < u_{w-1} < p$ be integers, and let $c_0, \dots, c_{w-1} \in \mathbb{Z} \setminus \{0\}$ satisfy $|c_j| \le H$ for all $0 \le j \le w-1$. Write $\Sigma(\mathbf{u}) \defeq \sum_{j=0}^{w-1} c_j a^{u_j}$ and $B_{w-1} \defeq B_{w-1}(p)$.
+\begin{enumerate}
+  \item[\textnormal{(a)}] \textnormal{($\ell$-coprime coefficients, arbitrary base $a \ge 2$).} If $\ell \nmid c_j$ for every $0 \le j \le w-1$, then unconditionally
+  \[
+    \gcd\bigl(\Sigma(\mathbf{u}),\, a^p - 1\bigr) \le (w H)^{B_{w-1}} a^{2 B_{w-1}}.
+  \]
+  \item[\textnormal{(b)}] \textnormal{(General integer coefficients, $v_\ell(a) = 1$).} Assume $v_\ell(a) = 1$ and $(a^p - 1) \nmid \Sigma(\mathbf{u})$. Define the recursive carry-merging height sequence $H_0 \defeq H$ and $H_{k+1} \defeq H_k a^{\lfloor \log_\ell H_k \rfloor} + H_k$ for $k \ge 0$. Then
+  \[
+    \gcd\bigl(\Sigma(\mathbf{u}),\, a^p - 1\bigr) \le (w H_{w-1})^{B_{w-1}} a^{2 B_{w-1}},
+  \]
+  where $H_{w-1} \le (2H)^{\gamma^{w-1}}$ with $\gamma \defeq 1 + \frac{\log a}{\log \ell} \ge 2$.
+\end{enumerate}
+\end{theorem}
+
+As immediate consequences of Theorem~\ref{thm:moving-univariate} (proved in Section~\ref{sec:carry-merge}), we obtain:
+\begin{itemize}
+  \item \emph{Slowly diverging weights (Corollary~\ref{cor:slow-weight}):} In the $\ell$-coprime regime~(a), $\gcd(\Sigma(\mathbf{u}), a^p - 1) = a^{o(p)}$ uniformly whenever $w(p) \ge 2$ satisfies $w(p) = o\bigl(\frac{\log p}{\log\log\log p}\bigr)$ (and $H \le a^{o(p^{1/w})}$). In the general regime~(b) with $v_\ell(a) = 1$, $\gcd(\Sigma(\mathbf{u}), a^p - 1) = a^{o(p)}$ uniformly whenever $w(p) \le c \sqrt{\log p}$ for any constant $0 < c < (\log \gamma)^{-1/2}$ (with $H$ fixed or $\log H = O(1)$).
+  \item \emph{Sharpness at perfect-power bases and composite exponents (Proposition~\ref{prop:sharpness}):} When $a = b^e$ ($b, e \ge 2$) and $p \nmid e$, there exists $1 \le u_1 < p$ with $(a^p - 1) \nmid (b a^{u_1} - 1)$ yet $\gcd(b a^{u_1} - 1, a^p - 1) \ge b^p - 1$, proving that neither $\ell$-coprimality nor $v_\ell(a) = 1$ can be dropped simultaneously. Likewise, at composite exponents $n$ with a proper divisor $d \mid n$, $\gcd(a^d - 1, a^n - 1) = a^d - 1$ shows that primality of $p$ is essential in the moving-exponent setting.
+\end{itemize}
+
+When the support of an exponential sum is structured inside a $d$-dimensional integer box rather than an arbitrary sparse tuple, one can avoid carry-merging altogether in the $\ell$-coprime setting and tolerate \emph{polynomial-size} support $|U| = o(p^{d/(d+1)})$ for \emph{every} base $a \ge 2$ (including perfect powers).
+
+\begin{theorem}[Box-supported polynomial-weight toric sums]\label{thm:box-toric}
+Let $a \ge 2$ be any integer, $\ell$ a prime divisor of $a$, $p$ a prime, $d \ge 1$, and $H \ge 1$. Let $L_1, \dots, L_d \ge 1$ be integers, and let $U \subseteq \prod_{i=1}^d [0, L_i - 1]$ be a nonempty finite set. Let $c_{\mathbf{n}} \in \mathbb{Z} \setminus \{0\}$ satisfy $\ell \nmid c_{\mathbf{n}}$ and $|c_{\mathbf{n}}| \le H$ for all $\mathbf{n} \in U$, and let $\mathbf{u} = (u_1, \dots, u_d) \in \mathbb{N}^d$ be such that the linear form $\mathbf{n} \mapsto \sum_{i=1}^d n_i u_i \pmod p$ is injective on $U$. Then
+\[
+  \gcd\Bigl(\sum_{\mathbf{n} \in U} c_{\mathbf{n}} a^{\sum_{i=1}^d n_i u_i},\, a^p - 1\Bigr) \le (|U| H)^{B_d(p)} a^{B_d(p) \sum_{i=1}^d (L_i - 1)}.
+\]
+In particular, whenever $L_i - 1 = o\bigl(p^{\frac{1}{d+1}}\bigr)$ for each $1 \le i \le d$ and $\log(|U| H) = o\bigl(p^{\frac{1}{d+1}}\bigr)$, the GCD is bounded by $a^{o(p)}$; for example, taking $L_i = \lfloor p^{\theta/d} \rfloor + 1$ with any fixed $0 < \theta < \frac{d}{d+1}$ yields subexponential bounds for polynomial-weight supports of size up to $|U| \asymp p^\theta$.
+\end{theorem}
+
+For general nonlinear polynomials evaluated along arbitrary (possibly resonant) toric orbits $\mathbf{u} \in \mathbb{N}^d$ without mod-$p$ injectivity or $\ell$-coprimality assumptions, carry merging decouples the monomial sparsity $W = |U|$ from the ambient dimension $d$ and partial degrees $K_i$.
+
+\begin{theorem}[Nonlinear multivariate toric orbits]\label{thm:multivariate-toric}
+Let $a \ge 2$ be an integer admitting a prime factor $\ell$ with $v_\ell(a) = 1$, $p$ a prime, $d \ge 1$, and $H \ge 1$. Let $F \in \mathbb{Z}[X_1, \dots, X_d]$ be a polynomial
+\[
+  F(X_1, \dots, X_d) = \sum_{\boldsymbol{\nu} \in U} c_{\boldsymbol{\nu}} X_1^{\nu_1} \cdots X_d^{\nu_d}
+\]
+with nonempty support $U \subseteq \prod_{i=1}^d [0, K_i]$ of cardinality $W = |U| \ge 1$ and nonzero coefficients $|c_{\boldsymbol{\nu}}| \le H$. For any $\mathbf{u} = (u_1, \dots, u_d) \in \mathbb{N}^d$ such that $(a^p - 1) \nmid F(a^{u_1}, \dots, a^{u_d})$,
+\[
+  \gcd\bigl(F(a^{u_1}, \dots, a^{u_d}),\, a^p - 1\bigr) \le (W H_{W-1})^{B_d(p)} a^{B_d(p) \sum_{i=1}^d K_i},
+\]
+where $H_{W-1} \le (2H)^{\gamma^{W-1}}$ is as in Theorem~\ref{thm:moving-univariate}\textnormal{(b)}.
+\end{theorem}
+
+Notice how Theorem~\ref{thm:multivariate-toric} decouples the partial degrees $K_i$ (which govern the exponent $B_d(p) \sum_{i=1}^d K_i$) from the monomial count $W$ (which only enters the coefficient height $W H_{W-1}$), allowing $K_i$ to grow polynomially in $p$ whenever $W$ is fixed or grows as $O(\sqrt{\log p})$.
+
+Our fourth main theorem extends the $a$-circulant resultant framework from rational integers to quadratic integer rings $\mathcal{R}_{P_L, Q_L} \defeq \mathbb{Z}[X]/(X^2 - P_L X + Q_L)$ associated with Lucas sequences of the first kind $U_n(P_L, Q_L)$ ($U_0 = 0$, $U_1 = 1$, $U_{n+2} = P_L U_{n+1} - Q_L U_n$), revealing a sharp structural dichotomy between the non-unit regime $|Q_L| \ge 2$ and the unit torus $|Q_L| = 1$.
+
+\begin{theorem}[Quadratic Lucas sequences]\label{thm:lucas-dichotomy}
+Let $P_L, Q_L \in \mathbb{Z}$ satisfy $\gcd(P_L, Q_L) = 1$, let $\alpha, \beta \in \mathcal{R}_{P_L, Q_L}$ be the universal roots of $X^2 - P_L X + Q_L = 0$ (so $\alpha + \beta = P_L$ and $\alpha \beta = Q_L$), and write $N(\cdot) \defeq N_{K/\mathbb{Q}}(\cdot)$ for the quadratic norm on $\mathcal{R}_{P_L, Q_L}$.
+\begin{enumerate}
+  \item[\textnormal{(a)}] \textnormal{(Effective subexponential bound in the non-unit regime $|Q_L| \ge 2$).} Assume $|Q_L| \ge 2$, and let $\ell$ be a prime dividing $Q_L$. For every prime $p$, every $w \ge 2$, every $H \ge 1$, every strictly increasing sequence $0 \le u_0 < u_1 < \dots < u_{w-1} < p$, and every $c_0, \dots, c_{w-1} \in \mathbb{Z} \setminus \{0\}$ satisfying $\ell \nmid c_j$ and $|c_j| \le H$,
+  \[
+    \gcd\Bigl(N\Bigl(\sum_{j=0}^{w-1} c_j \alpha^{u_j} \beta^{p - u_j}\Bigr),\, U_p(P_L, Q_L)\Bigr) \le (w H)^{2 B_{w-1}(p)} (|P_L| + |Q_L|)^{6 B_{w-1}(p)}.
+  \]
+  \item[\textnormal{(b)}] \textnormal{(Exponential breakdown on the unit torus $Q_L = 1$).} Take $P_L = 7$, $Q_L = 1$ (so $\alpha = \varphi^4$, $\beta = \bar{\varphi}^4$, where $\varphi = \frac{1+\sqrt{5}}{2}$). For every prime $p \ge 7$, there exist strictly increasing exponents $0 \le u_0 < u_1 < u_2 < u_3 < p$ and nonzero coefficients $c_0, c_1, c_2, c_3 \in \mathbb{Z}$ with $|c_j| \le 8$ such that the homogeneous four-term sum $\Sigma(\mathbf{u}) = \sum_{j=0}^3 c_j \alpha^{u_j} \beta^{p - u_j} \in \mathcal{R}_{7,1}$ satisfies
+  \[
+    0 < |\psi_1(\Sigma(\mathbf{u}))| < |\psi_1(\alpha^p - \beta^p)|
+  \]
+  (for the real embedding $\psi_1(\alpha) = \varphi^4$), whence $(\alpha^p - \beta^p) \nmid \Sigma(\mathbf{u})$ in $\mathcal{R}_{7,1}$, while simultaneously the Fibonacci number $F_{2p}$ divides the greatest common divisor:
+  \[
+    F_{2p} \;\bigm|\; \gcd\bigl(N(\Sigma(\mathbf{u})),\, U_p(7,1)\bigr).
+  \]
+\end{enumerate}
+\end{theorem}
+
+Theorem~\ref{thm:lucas-dichotomy}(b) proves that no subexponential bound analogous to part~(a) can hold uniformly on the unit torus $|Q_L| = 1$: since $U_p(7,1) = F_{4p}/3 \asymp \varphi^{4p}$ and $F_{2p} \asymp \varphi^{2p}$, the shared divisor $F_{2p}$ captures asymptotically $1/2$ of the logarithmic size of $U_p(7,1)$ for every prime $p \ge 7$, even with fixed $w = 4$ and fixed height $H = 8$.
+
+\subsection{Scope of the Lean 4 Mechanized Companion and Epistemic Boundary}\label{subsec:lean-scope}
+
+All results in Theorems~\ref{thm:moving-univariate}--\ref{thm:lucas-dichotomy}, together with the supporting modular Dirichlet approximation lemmas, circulant matrix bounds, carry-merging induction, sharpness counterexamples, and base-$10$ repunit divisor corollaries (Section~\ref{sec:repunits}), are 100\% unconditionally formalized in Lean~4 (\texttt{v4.36.0} with \texttt{Mathlib v4.36.0}~\cite{Mathlib2020}) in the standalone library \TCRCore. Unlike hybrid formalizations that wrap unproved analytic inputs inside conditional \texttt{Prop} hypotheses (such as~\cite{Zhang2026RNKS}), every single one of the 18 public declarations in \TCRLib\ compiles directly from Lean's three standard foundational axioms \texttt{\{propext, Classical.choice, Quot.sound\}} with zero \texttt{sorry}, zero custom \texttt{axiom} declarations, zero \texttt{native\_decide} calls, and zero external \texttt{Prop} assumptions. Table~\ref{tab:lean-mapping} in Section~\ref{sec:lean} provides the exact bijection between paper statements and Lean~4 declarations.
+
+We conclude this introduction with an explicit epistemic boundary statement: \emph{the infinitude of decimal or generalized repunit primes (the Repunit Prime Conjecture) remains an open problem, and nothing in this paper constitutes a proof of that conjecture. Furthermore, the single-rank $a$-circulant resultant method developed here applies to shared-base toric orbits and non-unit quadratic Lucas sequences, and does not resolve the open problem of making Bugeaud--Corvaja--Zannier's inequality~\eqref{eq:bcz} effective for two multiplicatively independent bases $a$ and $b$.}
+
+% ============================================================================
+\section{Simultaneous Modular Dirichlet Approximation and Cyclic \texorpdfstring{$a$}{a}-Circulant Resultants}\label{sec:circulant}
+% ============================================================================
+
+In this section we develop the two foundational tools of our method: an elementary finite modular pigeonhole theorem avoiding Minkowski's Second Theorem, and the algebra and $\ell$-adic non-vanishing theory of $D \times D$ $a$-circulant resultant matrices.
+
+\subsection{Simultaneous Modular Dirichlet Approximation}\label{subsec:dirichlet}
+
+\begin{lemma}[Arithmetic specification of $B_d(p)$]\label{lem:dirichlet-spec}
+For any integers $p \ge 2$ and $d \ge 1$, define
+\[
+  B(p, d) \defeq \min\bigl\{ B \in \mathbb{N} : p^d < (B + 1)^{d+1} \bigr\}.
+\]
+Then $B(p, d)$ coincides with $B_d(p) = \lfloor p^{\frac{d}{d+1}} \rfloor$ and satisfies:
+\begin{enumerate}
+  \item[\textnormal{(a)}] $B(p, d)^{d+1} \le p^d < \bigl(B(p, d) + 1\bigr)^{d+1}$;
+  \item[\textnormal{(b)}] $1 \le B(p, d) < p$;
+  \item[\textnormal{(c)}] over $\mathbb{R}$, $B(p, d) \le p^{\frac{d}{d+1}}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Since $p^d < p^d + 1 \le (p^d + 1)^{d+1}$, the set $\{B \in \mathbb{N} : p^d < (B+1)^{d+1}\}$ is nonempty, so $B \defeq B(p, d)$ is well-defined and satisfies $p^d < (B+1)^{d+1}$. If $B = 0$, we would have $p^d < 1$, contradicting $p \ge 2$; hence $B \ge 1$. By minimality of $B$, $B - 1$ does not belong to the defining set, so $B^{d+1} \le p^d$, establishing~(a). If $B \ge p$, then $B^{d+1} \ge p^{d+1} > p^d$ (since $p \ge 2$), contradicting~(a); thus $B < p$, proving~(b). Taking $(d+1)$-th roots over $\mathbb{R}_{\ge 0}$ in $B^{d+1} \le p^d < (B+1)^{d+1}$ gives $B \le p^{\frac{d}{d+1}} < B + 1$, which proves~(c) and identifies $B(p, d) = \lfloor p^{\frac{d}{d+1}} \rfloor$.
+\end{proof}
+
+\begin{proposition}[Simultaneous modular Dirichlet approximation]\label{prop:simul-mod-approx}
+Let $p \ge 2$ and $d \ge 1$ be integers, and let $\mathbf{u} = (u_1, \dots, u_d) \in \mathbb{Z}^d$. Set $B \defeq B_d(p)$. There exist an integer $D$ and an integer tuple $\mathbf{E} = (E_1, \dots, E_d) \in \mathbb{Z}^d$ such that
+\[
+  1 \le D \le B < p, \qquad |E_i| \le B \quad (1 \le i \le d), \qquad \text{and} \qquad D u_i \equiv E_i \pmod p \quad (1 \le i \le d).
+\]
+\end{proposition}
+
+\begin{proof}
+Consider the finite map
+\[
+  \Phi : \{0, 1, \dots, B\} \times \{0, 1, \dots, B\}^d \longrightarrow (\mathbb{Z}/p\mathbb{Z})^d, \qquad (x, y_1, \dots, y_d) \longmapsto \bigl( x u_i - y_i \bmod p \bigr)_{i=1}^d.
+\]
+By Lemma~\ref{lem:dirichlet-spec}(a), the domain has cardinality $(B+1)^{d+1} > p^d$, whereas the codomain has cardinality $p^d$. By the pigeonhole principle, there exist two distinct tuples $(x_1, \mathbf{y}_1) \neq (x_2, \mathbf{y}_2)$ in $\{0,\dots,B\}^{d+1}$ such that $\Phi(x_1, \mathbf{y}_1) = \Phi(x_2, \mathbf{y}_2)$.
+
+We claim that $x_1 \neq x_2$. Indeed, if $x_1 = x_2$, then for every $1 \le i \le d$ the equality $(x_1 u_i - y_{1,i}) \equiv (x_2 u_i - y_{2,i}) \pmod p$ implies $y_{1,i} \equiv y_{2,i} \pmod p$. Since $0 \le y_{1,i}, y_{2,i} \le B < p$ by Lemma~\ref{lem:dirichlet-spec}(b), this forces $y_{1,i} = y_{2,i}$ for all $i$, contradicting $(x_1, \mathbf{y}_1) \neq (x_2, \mathbf{y}_2)$.
+
+Interchanging $(x_1, \mathbf{y}_1)$ and $(x_2, \mathbf{y}_2)$ if necessary, we may assume $x_1 < x_2$. Setting
+\[
+  D \defeq x_2 - x_1 \qquad \text{and} \qquad E_i \defeq y_{2,i} - y_{1,i} \quad (1 \le i \le d),
+\]
+we immediately obtain $1 \le D \le B < p$, $|E_i| \le B$, and
+\[
+  D u_i - E_i = (x_2 u_i - y_{2,i}) - (x_1 u_i - y_{1,i}) \equiv 0 \pmod p
+\]
+for every $1 \le i \le d$.
+\end{proof}
+
+\begin{remark}[Avoiding Minkowski's Second Theorem and Hadamard loss]
+Standard applications of simultaneous Diophantine approximation to lattice points~\cite{Schmidt1980} construct a $(d+1)$-dimensional lattice $\Lambda \subset \mathbb{R}^{d+1}$ of covolume $p^d$ and invoke Minkowski's First Theorem to find a single nonzero vector, or Minkowski's Second Theorem to obtain a basis of small determinant; translating a lattice basis back into a matrix resultant via Hadamard's inequality incurs an exponential dimensional factor $(d+1)^{(d+1)/2}$ (or $d^{d/2}$), requiring prime thresholds $p > d^{d(d+1)/2}$. Proposition~\ref{prop:simul-mod-approx} requires only a single collision with \emph{shared denominator} $D \le p^{d/(d+1)}$, eliminating the $d^{d/2}$ inflation factor and holding unconditionally for every $p \ge 2$ and $d \ge 1$.
+\end{remark}
+
+\subsection{The \texorpdfstring{$D \times D$ $a$-Circulant Resultant Matrix $M_R$}{D x D a-Circulant Resultant Matrix M\_R}}\label{subsec:circulant-matrix}
+
+The decisive algebraic consequence of Proposition~\ref{prop:simul-mod-approx} is that all $d$ congruences $D u_i \equiv E_i \pmod p$ share the \emph{same} denominator $D \in [1, p-1]$. Since $p$ is prime and $1 \le D < p$, $D$ is invertible modulo $p$: choosing $f \in \mathbb{N}$ with $D f \equiv 1 \pmod p$ and setting $\theta \defeq a^f \in \mathbb{Z}$, we have
+\[
+  \theta^D - a = a^{Df} - a \equiv 0 \pmod{a^p - 1},
+\]
+since $a^p \equiv 1 \pmod{a^p - 1}$ and $Df \equiv 1 \pmod p$. Consequently, any multivariate exponential polynomial evaluated at $a^{u_1}, \dots, a^{u_d}$ collapses modulo $a^p - 1$ (up to a unit power of $a$) into a univariate polynomial in $\theta$ reduced modulo $\theta^D - a$, whose resultant with $\theta^D - a$ is represented by a single rank-$D$ integer matrix.
+
+\begin{definition}[$a$-Circulant resultant matrix]
+Let $a \in \mathbb{Z}$, $D \ge 1$, and $\mathbf{b} = (b_0, b_1, \dots, b_{D-1}) \in \mathbb{Z}^D$. The $D \times D$ \emph{$a$-circulant resultant matrix} $M_R(a, D, \mathbf{b}) \in M_{D \times D}(\mathbb{Z})$ is defined for $0 \le i, j \le D-1$ by
+\begin{equation}\label{eq:MR-def}
+  \bigl(M_R(a, D, \mathbf{b})\bigr)_{i,j} \defeq
+  \begin{cases}
+    b_{i-j} & \text{if } j \le i, \\[2pt]
+    a\, b_{i+D-j} & \text{if } i < j.
+  \end{cases}
+\end{equation}
+\end{definition}
+
+Note that $M_R(a, D, \mathbf{b})$ is the transpose of the multiplication-by-$B(X)$ operator on $\mathbb{Z}[X]/(X^D - a)$ with respect to the power basis $\{1, X, \dots, X^{D-1}\}$, where $B(X) = \sum_{r=0}^{D-1} b_r X^r$.
+
+\begin{lemma}[Adjugate divisibility]\label{lem:adjugate-dvd}
+Let $a \in \mathbb{Z}$, $D \ge 1$, $\mathbf{b} \in \mathbb{Z}^D$, and let $N, \theta, g \in \mathbb{Z}$. If $N \mid (\theta^D - a)$, $g \mid N$, and $g \mid \sum_{r=0}^{D-1} b_r \theta^r$, then
+\[
+  g \;\bigm|\; \det M_R(a, D, \mathbf{b}).
+\]
+\end{lemma}
+
+\begin{proof}
+Write $M \defeq M_R(a, D, \mathbf{b})$ and consider the column vector $\mathbf{v} = (1, \theta, \theta^2, \dots, \theta^{D-1})^T \in \mathbb{Z}^D$. Fix a row index $0 \le i \le D-1$. As $j$ ranges over $\{0, \dots, D-1\}$, the cyclic shift $j \equiv i + r \pmod D$ maps $r \in \{0, \dots, D-1\}$ bijectively onto $\{0, \dots, D-1\}$. When $i + r < D$, we have $j = i + r \ge i$, so $M_{j, i} = b_r$ and $M_{j,i} \theta^j = b_r \theta^{i+r} = \theta^i (b_r \theta^r)$. When $i + r \ge D$, we have $j = i + r - D < i$, so $M_{j, i} = a b_r$ and
+\[
+  M_{j, i} \theta^j - \theta^i (b_r \theta^r) = a b_r \theta^{i+r-D} - b_r \theta^D \theta^{i+r-D} = -b_r \theta^{i+r-D} (\theta^D - a).
+\]
+Since $g \mid N \mid (\theta^D - a)$, summing over $0 \le r \le D-1$ gives
+\[
+  (M^T \mathbf{v})_i = \sum_{j=0}^{D-1} M_{j, i} \theta^j \equiv \theta^i \sum_{r=0}^{D-1} b_r \theta^r \equiv 0 \pmod g
+\]
+for every $0 \le i \le D-1$. Multiplying on the left by the adjugate matrix $\adj(M^T)$ and evaluating the $0$-th coordinate yields
+\[
+  \bigl(\adj(M^T) (M^T \mathbf{v})\bigr)_0 = \det(M^T)\, v_0 = \det(M) \cdot 1 = \det(M).
+\]
+Because $g$ divides every entry of $M^T \mathbf{v}$ and $\adj(M^T)$ has integer entries, we conclude $g \mid \det(M)$.
+\end{proof}
+
+\begin{proposition}[$\ell$-adic unique cyclic-shift non-vanishing lock]\label{prop:padic-nonzero}
+Let $\ell$ be a prime, $D \ge 1$, $a \in \mathbb{Z} \setminus \{0\}$ with $v_\ell(a) \ge 1$, and $\mathbf{b} \in \mathbb{Z}^D$. Suppose there exists $r^* \in \{0, \dots, D-1\}$ such that $b_{r^*} \neq 0$ and for every $r \neq r^*$ with $b_r \neq 0$,
+\begin{equation}\label{eq:W-strict-min}
+  D\, v_\ell(b_{r^*}) + v_\ell(a)\, r^* \;<\; D\, v_\ell(b_r) + v_\ell(a)\, r.
+\end{equation}
+Then $\det M_R(a, D, \mathbf{b}) \neq 0$.
+\end{proposition}
+
+\begin{proof}
+Set $M \defeq M_R(a, D, \mathbf{b})$ and define the integer weight $W(r) \defeq D\, v_\ell(b_r) + v_\ell(a)\, r$ for each $0 \le r \le D-1$ with $b_r \neq 0$, setting $W^* \defeq W(r^*)$. In the Leibniz expansion
+\[
+  \det(M) = \sum_{\sigma \in S_D} \sgn(\sigma) \prod_{j=0}^{D-1} M_{\sigma(j), j},
+\]
+associate to each permutation $\sigma \in S_D$ and each column $j \in \{0,\dots,D-1\}$ the cyclic offset
+\[
+  r_\sigma(j) \defeq
+  \begin{cases}
+    \sigma(j) - j & \text{if } j \le \sigma(j), \\
+    \sigma(j) + D - j & \text{if } \sigma(j) < j,
+  \end{cases}
+\]
+so that $r_\sigma(j) \in \{0, \dots, D-1\}$ and $M_{\sigma(j), j} = a^{\mathbf{1}_{\sigma(j) < j}}\, b_{r_\sigma(j)}$. Let $k_\sigma \defeq \#\{0 \le j \le D-1 : \sigma(j) < j\}$. Since $\sigma$ is a bijection on $\{0,\dots,D-1\}$, summing over $j$ gives
+\[
+  \sum_{j=0}^{D-1} r_\sigma(j) = \sum_{j=0}^{D-1} \bigl(\sigma(j) - j + D \cdot \mathbf{1}_{\sigma(j) < j}\bigr) = k_\sigma D.
+\]
+Consequently, whenever $b_{r_\sigma(j)} \neq 0$ for every $0 \le j \le D-1$, the product $P_\sigma \defeq \prod_{j=0}^{D-1} M_{\sigma(j), j} = a^{k_\sigma} \prod_{j=0}^{D-1} b_{r_\sigma(j)}$ is nonzero and satisfies
+\begin{align*}
+  D\, v_\ell(P_\sigma) &= D k_\sigma v_\ell(a) + \sum_{j=0}^{D-1} D\, v_\ell\bigl(b_{r_\sigma(j)}\bigr) \\
+  &= \sum_{j=0}^{D-1} v_\ell(a)\, r_\sigma(j) + \sum_{j=0}^{D-1} D\, v_\ell\bigl(b_{r_\sigma(j)}\bigr) = \sum_{j=0}^{D-1} W\bigl(r_\sigma(j)\bigr).
+\end{align*}
+
+Let $\sigma^* \in S_D$ be the cyclic shift $\sigma^*(j) \defeq (j + r^*) \bmod D$. Clearly $r_{\sigma^*}(j) = r^*$ for all $j$, so $D\, v_\ell(P_{\sigma^*}) = D W^*$, i.e.\ $v_\ell(P_{\sigma^*}) = W^*$. In particular, $\ell^{W^*+1} \nmid \sgn(\sigma^*) P_{\sigma^*}$.
+
+Now take any permutation $\sigma \in S_D$ with $\sigma \neq \sigma^*$. If $b_{r_\sigma(j)} = 0$ for some $j$, then $P_\sigma = 0$, which is trivially divisible by $\ell^{W^*+1}$. Otherwise $b_{r_\sigma(j)} \neq 0$ for all $j$. Because $\sigma \neq \sigma^*$, there exists at least one $j_0$ such that $r_\sigma(j_0) \neq r^*$ (if $r_\sigma(j) = r^*$ for all $j$, then $\sigma(j) \equiv j + r^* \pmod D$ and hence $\sigma = \sigma^*$). By~\eqref{eq:W-strict-min}, $W(r_\sigma(j)) \ge W^*$ for all $j$ and $W(r_\sigma(j_0)) > W^*$, so
+\[
+  D\, v_\ell(P_\sigma) = \sum_{j=0}^{D-1} W\bigl(r_\sigma(j)\bigr) > D W^*,
+\]
+meaning $v_\ell(P_\sigma) \ge W^* + 1$ and $\ell^{W^*+1} \mid \sgn(\sigma) P_\sigma$. Summing over $\sigma \neq \sigma^*$ shows $\det(M) \equiv \sgn(\sigma^*) P_{\sigma^*} \not\equiv 0 \pmod{\ell^{W^*+1}}$, so $\det(M) \neq 0$.
+\end{proof}
+
+\begin{proposition}[Fractional-power weighted $L^1$ determinant bound]\label{prop:det-bound}
+Let $U$ be a finite index set, $m : U \to \mathbb{N}$, $c : U \to \mathbb{Z}$, and let $a \ge 1$, $D \ge 1$, $H \ge 0$, $M_{\mathrm{span}} \ge 0$ be integers satisfying $m(\nu) \le M_{\mathrm{span}}$ and $|c(\nu)| \le H$ for every $\nu \in U$. Define $\mathbf{b} \in \mathbb{Z}^D$ by congruence bucketing:
+\[
+  b_r \defeq \sum_{\substack{\nu \in U \\ m(\nu) \equiv r \pmod D}} c(\nu)\, a^{\lfloor m(\nu)/D \rfloor} \qquad (0 \le r \le D-1).
+\]
+Then
+\[
+  \bigl|\det M_R(a, D, \mathbf{b})\bigr| \le (|U| \cdot H)^D a^{M_{\mathrm{span}}}.
+\]
+\end{proposition}
+
+\begin{proof}
+Write $M \defeq M_R(a, D, \mathbf{b})$ and define the positive weights $w_{i,j} \defeq a^{(i-j)/D} > 0$ for $0 \le i, j \le D-1$. For every permutation $\sigma \in S_D$, $\sum_{j=0}^{D-1} (\sigma(j) - j)/D = 0$, and therefore $\prod_{j=0}^{D-1} w_{\sigma(j), j} = 1$. Expanding the determinant by Leibniz's formula and enlarging the sum from $S_D$ to all maps $f : \{0,\dots,D-1\} \to \{0,\dots,D-1\}$, we obtain
+\begin{align*}
+  |\det(M)| &\le \sum_{\sigma \in S_D} \prod_{j=0}^{D-1} |M_{\sigma(j), j}|\, w_{\sigma(j), j} \\
+  &\le \sum_{f : [0,D-1] \to [0,D-1]} \prod_{j=0}^{D-1} |M_{f(j), j}|\, w_{f(j), j} = \prod_{j=0}^{D-1} \sum_{i=0}^{D-1} |M_{i, j}|\, w_{i, j}.
+\end{align*}
+Fix a column $j \in \{0,\dots,D-1\}$ and reindex the row sum via $i \equiv j + r \pmod D$ ($0 \le r \le D-1$). When $j + r < D$, $i = j + r \ge j$, so $|M_{i,j}| w_{i,j} = |b_r| a^{r/D}$. When $j + r \ge D$, $i = j + r - D < j$, so $|M_{i,j}| w_{i,j} = (a |b_r|) a^{(r-D)/D} = |b_r| a^{r/D}$. In both cases the $j$-dependence vanishes identically! Using $D \lfloor m(\nu)/D \rfloor + r = m(\nu) \le M_{\mathrm{span}}$ whenever $m(\nu) \equiv r \pmod D$, we obtain
+\begin{align*}
+  \sum_{i=0}^{D-1} |M_{i,j}|\, w_{i,j} &= \sum_{r=0}^{D-1} |b_r|\, a^{r/D} \\
+  &\le \sum_{r=0}^{D-1} \sum_{\substack{\nu \in U \\ m(\nu) \equiv r \pmod D}} |c(\nu)|\, a^{\lfloor m(\nu)/D \rfloor + r/D} \\
+  &= \sum_{\nu \in U} |c(\nu)|\, a^{m(\nu)/D} \le |U| \cdot H \cdot a^{M_{\mathrm{span}}/D}.
+\end{align*}
+Taking the product over all $D$ columns $0 \le j \le D-1$ gives $|\det(M)| \le (|U| \cdot H)^D a^{M_{\mathrm{span}}}$.
+\end{proof}
+
+% ============================================================================
+\section{Valuation-Collision Carry Merging and Moving Exponential Polynomials}\label{sec:carry-merge}
+% ============================================================================
+
+When coefficients $c_\nu$ are allowed to be divisible by $\ell$ (so $v_\ell(c_\nu)$ varies across $\nu \in U$), distinct terms can collide inside the $\ell$-adic weight $\Phi(\nu) = D v_\ell(c_\nu) + v_\ell(a) m(\nu)$ even when the exponents $m(\nu)$ are pairwise distinct. In this section we resolve such collisions when $v_\ell(a) = 1$ via a finite carry-merging induction modulo $a^p - 1$, and complete the proofs of Theorem~\ref{thm:moving-univariate}, its slow-divergence corollaries, and the sharpness counterexamples.
+
+\subsection{Recursive Carry-Merging Height and Collision Elimination}\label{subsec:carry-merge}
+
+\begin{definition}[Carry-merging height sequence]
+For integers $a \ge 2$, $\ell \ge 2$, and $H \ge 1$, define $H_0 \defeq H$ and recursively
+\[
+  H_{k+1} \defeq H_k\, a^{\lfloor \log_\ell H_k \rfloor} + H_k \qquad (k \ge 0).
+\]
+\end{definition}
+
+\begin{lemma}[Closed-form double-exponential height bound]\label{lem:carry-height}
+Let $a \ge 2$, $\ell$ be a prime with $v_\ell(a) = 1$, and $H \ge 1$. Set $\gamma \defeq 1 + \frac{\log a}{\log \ell} \ge 2$. Then for every $k \ge 0$,
+\[
+  H_k \le 2 H_k \le (2 H)^{\gamma^k}.
+\]
+\end{lemma}
+
+\begin{proof}
+Since $v_\ell(a) = 1$, we have $\ell \mid a$, so $\ell \le a$ and $\alpha \defeq \frac{\log a}{\log \ell} \ge 1$, giving $\gamma = 1 + \alpha \ge 2$. We prove $2 H_k \le (2 H)^{\gamma^k}$ by induction on $k \ge 0$. For $k = 0$, $2 H_0 = 2 H = (2 H)^{\gamma^0}$. Assuming the bound for $k$, note that $\ell^{\lfloor \log_\ell H_k \rfloor} \le H_k$, so $\lfloor \log_\ell H_k \rfloor \le \frac{\log H_k}{\log \ell}$ and hence
+\[
+  a^{\lfloor \log_\ell H_k \rfloor} \le a^{\frac{\log H_k}{\log \ell}} = \exp\Bigl(\frac{\log a}{\log \ell} \log H_k\Bigr) = H_k^{\alpha}.
+\]
+Since $H_k \ge H \ge 1$, we have $1 \le H_k^\alpha$, and therefore
+\[
+  H_{k+1} = H_k a^{\lfloor \log_\ell H_k \rfloor} + H_k \le H_k^{1+\alpha} + H_k^{1+\alpha} = 2 H_k^\gamma.
+\]
+Using $4 \le 2^\gamma$ (since $\gamma \ge 2$) together with the induction hypothesis yields
+\[
+  2 H_{k+1} \le 4 H_k^\gamma \le 2^\gamma H_k^\gamma = (2 H_k)^\gamma \le \bigl((2H)^{\gamma^k}\bigr)^\gamma = (2 H)^{\gamma^{k+1}},
+\]
+completing the induction.
+\end{proof}
+
+\begin{proposition}[Finite valuation-collision carry merging]\label{prop:carry-merge}
+Let $a \ge 2$, $\ell$ be a prime with $v_\ell(a) = 1$, $p$ a prime, $H \ge 1$, and $U$ a finite index set with maps $c : U \to \mathbb{Z}$ and $e : U \to \mathbb{N}$ such that $c(\nu) \neq 0$ and $|c(\nu)| \le H$ for all $\nu \in U$. Assume that
+\[
+  (a^p - 1) \nmid \sum_{\nu \in U} c(\nu)\, a^{e(\nu)}.
+\]
+Then there exist a nonempty subset $U' \subseteq U$ and modified coefficients $c' : U' \to \mathbb{Z}$ such that:
+\begin{enumerate}
+  \item[\textnormal{(i)}] $c'(\nu) \neq 0$ and $|c'(\nu)| \le H_{|U|-1}$ for every $\nu \in U'$;
+  \item[\textnormal{(ii)}] for all distinct $\nu_1, \nu_2 \in U'$,
+  \[
+    e(\nu_1) - e(\nu_2) \not\equiv v_\ell(c'(\nu_2)) - v_\ell(c'(\nu_1)) \pmod p;
+  \]
+  \item[\textnormal{(iii)}] $\sum_{\nu \in U'} c'(\nu)\, a^{e(\nu)} \equiv \sum_{\nu \in U} c(\nu)\, a^{e(\nu)} \pmod{a^p - 1}$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+We proceed by strong induction on $n \defeq |U|$. Since $\sum_{\nu \in U} c(\nu) a^{e(\nu)} \not\equiv 0 \pmod{a^p - 1}$, $U$ is nonempty ($n \ge 1$). If condition~(ii) already holds for $U$ and $c$, we take $U' = U$ and $c' = c$ (note $H \le H_{n-1}$).
+
+Otherwise, there exist distinct $\mu_1, \mu_2 \in U$ satisfying
+\[
+  e(\mu_1) - e(\mu_2) \equiv v_\ell(c(\mu_2)) - v_\ell(c(\mu_1)) \pmod p.
+\]
+Replacing $(\mu_1, \mu_2)$ by $(\mu_2, \mu_1)$ if necessary, we may assume $v_\ell(c(\mu_1)) \le v_\ell(c(\mu_2))$ and set $\delta \defeq v_\ell(c(\mu_2)) - v_\ell(c(\mu_1)) \ge 0$. Because $\ell^{v_\ell(c(\mu_2))} \mid c(\mu_2)$ and $0 < |c(\mu_2)| \le H$, we have $\ell^{\delta} \le \ell^{v_\ell(c(\mu_2))} \le H$, whence $\delta \le \lfloor \log_\ell H \rfloor$.
+
+Since $e(\mu_1) \equiv e(\mu_2) + \delta \pmod p$ and $a^p \equiv 1 \pmod{a^p - 1}$, we have $a^{e(\mu_1)} \equiv a^{e(\mu_2) + \delta} \pmod{a^p - 1}$. Setting $c_{\mathrm{new}} \defeq c(\mu_1) a^\delta + c(\mu_2)$, we obtain
+\[
+  c(\mu_1) a^{e(\mu_1)} + c(\mu_2) a^{e(\mu_2)} \equiv c_{\mathrm{new}}\, a^{e(\mu_2)} \pmod{a^p - 1},
+\]
+with $|c_{\mathrm{new}}| \le H a^{\lfloor \log_\ell H \rfloor} + H = H_1$.
+
+\smallskip\noindent\emph{Case 1: $c_{\mathrm{new}} = 0$.} Set $U_1 \defeq U \setminus \{\mu_1, \mu_2\}$. Then $|U_1| = |U| - 2 < |U|$, and $\sum_{\nu \in U_1} c(\nu) a^{e(\nu)} \equiv \sum_{\nu \in U} c(\nu) a^{e(\nu)} \not\equiv 0 \pmod{a^p - 1}$ (forcing $U_1 \neq \emptyset$). Applying the induction hypothesis to $(U_1, c|_{U_1})$ with initial height $H_1$ yields $U' \subseteq U_1 \subset U$ and $c'$ satisfying~(ii), (iii), and $|c'(\nu)| \le (H_1)_{|U_1|-1} = H_{|U_1|} \le H_{|U|-1}$.
+
+\smallskip\noindent\emph{Case 2: $c_{\mathrm{new}} \neq 0$.} Set $U_1 \defeq U \setminus \{\mu_1\}$, define $c_1(\mu_2) \defeq c_{\mathrm{new}}$ and $c_1(\nu) \defeq c(\nu)$ for $\nu \in U_1 \setminus \{\mu_2\}$. Then $|U_1| = |U| - 1 < |U|$, every coefficient $c_1(\nu)$ on $U_1$ is nonzero with $|c_1(\nu)| \le H_1$, and $\sum_{\nu \in U_1} c_1(\nu) a^{e(\nu)} \equiv \sum_{\nu \in U} c(\nu) a^{e(\nu)} \not\equiv 0 \pmod{a^p - 1}$. Applying the induction hypothesis to $(U_1, c_1)$ with initial height $H_1$ yields $U' \subseteq U_1 \subset U$ and $c'$ satisfying~(ii), (iii), and $|c'(\nu)| \le (H_1)_{|U_1|-1} = H_{|U|-1}$.
+\end{proof}
+
+\subsection{Shifted Unique-Minimum Resultant Lemma and Proof of Theorem~\ref{thm:moving-univariate}}\label{subsec:univariate-proof}
+
+The following bridge lemma connects any modular congruence $D e(\nu) \equiv m(\nu) + m_0 \pmod p$ with strict injectivity of the $\ell$-adic weight $\Phi(\nu)$ directly to our $a$-circulant resultant machinery.
+
+\begin{lemma}[Shifted unique-minimum resultant lemma]\label{lem:shifted-unique-min}
+Let $a \ge 2$, $\ell$ be a prime divisor of $a$, $p$ a prime, $1 \le D < p$, $H \ge 1$, $M_{\mathrm{span}} \ge 0$, and $m_0 \in \mathbb{Z}$. Let $U$ be a nonempty finite set with maps $c : U \to \mathbb{Z}$, $e : U \to \mathbb{N}$, and $m : U \to \mathbb{N}$ satisfying:
+\begin{enumerate}
+  \item[\textnormal{(1)}] $c(\nu) \neq 0$, $|c(\nu)| \le H$, and $0 \le m(\nu) \le M_{\mathrm{span}}$ for all $\nu \in U$;
+  \item[\textnormal{(2)}] $D\, e(\nu) \equiv m(\nu) + m_0 \pmod p$ for all $\nu \in U$;
+  \item[\textnormal{(3)}] the map $\Phi(\nu) \defeq D\, v_\ell(c(\nu)) + v_\ell(a)\, m(\nu)$ is injective on $U$.
+\end{enumerate}
+Then
+\[
+  \gcd\Bigl(\sum_{\nu \in U} c(\nu)\, a^{e(\nu)},\, a^p - 1\Bigr) \le (|U| \cdot H)^D a^{M_{\mathrm{span}}}.
+\]
+\end{lemma}
+
+\begin{proof}
+Since $U$ is nonempty, choose $\nu^* \in U$ minimizing $\Phi(\nu)$. By~(3), $\Phi(\nu^*) < \Phi(\nu)$ for all $\nu \in U \setminus \{\nu^*\}$. Define the bucketed vector $\mathbf{b} \in \mathbb{Z}^D$ by
+\[
+  b_r \defeq \sum_{\substack{\nu \in U \\ m(\nu) \equiv r \pmod D}} c(\nu)\, a^{\lfloor m(\nu)/D \rfloor} \qquad (0 \le r \le D-1),
+\]
+and set $r^* \defeq m(\nu^*) \bmod D$. For every $\nu \in U$, writing $m(\nu) = D \lfloor m(\nu)/D \rfloor + (m(\nu) \bmod D)$ gives
+\begin{equation}\label{eq:phi-bucket-identity}
+  D\, v_\ell\bigl(c(\nu) a^{\lfloor m(\nu)/D \rfloor}\bigr) + v_\ell(a)\, (m(\nu) \bmod D) = \Phi(\nu).
+\end{equation}
+In bucket $S_{r^*} \defeq \{\nu \in U : m(\nu) \equiv r^* \pmod D\}$, every $\nu \in S_{r^*} \setminus \{\nu^*\}$ has $m(\nu) \bmod D = r^*$ and $\Phi(\nu^*) < \Phi(\nu)$, so~\eqref{eq:phi-bucket-identity} forces $v_\ell(c(\nu^*) a^{\lfloor m(\nu^*)/D \rfloor}) < v_\ell(c(\nu) a^{\lfloor m(\nu)/D \rfloor})$. By the ultrametric triangle inequality, $b_{r^*} \neq 0$ and $v_\ell(b_{r^*}) = v_\ell(c(\nu^*) a^{\lfloor m(\nu^*)/D \rfloor})$, so $D v_\ell(b_{r^*}) + v_\ell(a) r^* = \Phi(\nu^*)$.
+
+For any $r \neq r^*$ with $b_r \neq 0$, the bucket $S_r \defeq \{\nu \in U : m(\nu) \equiv r \pmod D\}$ is nonempty; choosing $\nu_r \in S_r$ minimizing $v_\ell(c(\nu) a^{\lfloor m(\nu)/D \rfloor})$ over $S_r$ gives $v_\ell(b_r) \ge v_\ell(c(\nu_r) a^{\lfloor m(\nu_r)/D \rfloor})$. Since $\nu_r \neq \nu^*$, we have
+\[
+  D\, v_\ell(b_{r^*}) + v_\ell(a)\, r^* = \Phi(\nu^*) < \Phi(\nu_r) \le D\, v_\ell(b_r) + v_\ell(a)\, r.
+\]
+Hence Proposition~\ref{prop:padic-nonzero} applies (as $v_\ell(a) \ge 1$) and guarantees $\det M_R(a, D, \mathbf{b}) \neq 0$.
+
+Next, let $g \defeq \gcd(\sum_{\nu \in U} c(\nu) a^{e(\nu)}, a^p - 1)$. Since $1 \le D < p$ and $p$ is prime, choose $f \in \mathbb{N}$ with $D f \equiv 1 \pmod p$, and set $\theta \defeq a^f$ and $m'_0 \defeq m_0 \bmod p \in \{0, \dots, p-1\}$. Then $(a^p - 1) \mid (\theta^D - a)$, and for every $\nu \in U$,
+\[
+  f(m(\nu) + m'_0) \equiv f D e(\nu) \equiv e(\nu) \pmod p.
+\]
+Because $a \equiv \theta^D \pmod{a^p - 1}$, we have $a^{\lfloor m(\nu)/D \rfloor} \theta^{m(\nu) \bmod D} \equiv \theta^{D \lfloor m(\nu)/D \rfloor + (m(\nu) \bmod D)} = a^{f m(\nu)} \pmod{a^p - 1}$. Multiplying $\sum_{r=0}^{D-1} b_r \theta^r$ by $a^{f m'_0}$ therefore gives
+\[
+  a^{f m'_0} \sum_{r=0}^{D-1} b_r \theta^r \equiv \sum_{\nu \in U} c(\nu)\, a^{f(m(\nu) + m'_0)} \equiv \sum_{\nu \in U} c(\nu)\, a^{e(\nu)} \equiv 0 \pmod g.
+\]
+Since $\gcd(a, a^p - 1) = 1$ and $g \mid (a^p - 1)$, we have $\gcd(a^{f m'_0}, g) = 1$, whence $g \mid \sum_{r=0}^{D-1} b_r \theta^r$. Lemma~\ref{lem:adjugate-dvd} gives $g \mid \det M_R(a, D, \mathbf{b})$. Since $\det M_R(a, D, \mathbf{b}) \neq 0$, Proposition~\ref{prop:det-bound} concludes
+\[
+  g \le \bigl|\det M_R(a, D, \mathbf{b})\bigr| \le (|U| \cdot H)^D a^{M_{\mathrm{span}}}.
+\]
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:moving-univariate}]
+Set $d \defeq w - 1 \ge 1$ and $B \defeq B_d(p) = B_{w-1}$. Since $\gcd(a^{u_0}, a^p - 1) = 1$, factoring out $a^{u_0}$ gives
+\[
+  \gcd\Bigl(\sum_{j=0}^{w-1} c_j a^{u_j},\, a^p - 1\Bigr) = \gcd\Bigl(\sum_{j=0}^{w-1} c_j a^{e(j)},\, a^p - 1\Bigr), \qquad e(j) \defeq u_j - u_0 \in [0, p-1].
+\]
+Applying Proposition~\ref{prop:simul-mod-approx} to the $d$-tuple $(e(1), \dots, e(d)) \in \mathbb{Z}^d$ yields $1 \le D \le B < p$ and $E_1, \dots, E_d \in \mathbb{Z}$ with $|E_i| \le B$ and $D e(i) \equiv E_i \pmod p$ for $1 \le i \le d$. Define $\widetilde{e}(0) \defeq 0$ and $\widetilde{e}(j) \defeq E_j$ for $1 \le j \le d$, so that $|\widetilde{e}(j)| \le B$ and $D e(j) \equiv \widetilde{e}(j) \pmod p$ for all $0 \le j \le d$.
+
+For any nonempty subset $U' \subseteq \{0, \dots, d\}$, set $m_0 \defeq \min_{j \in U'} \widetilde{e}(j)$ and $m(j) \defeq \widetilde{e}(j) - m_0 \ge 0$. Clearly
+\[
+  0 \le m(j) = \widetilde{e}(j) - \widetilde{e}(j_{\min}) \le B + B = 2B,
+\]
+and $D e(j) \equiv m(j) + m_0 \pmod p$ for all $j \in U'$.
+
+\smallskip\noindent\emph{Proof of~\textnormal{(a)}.} Take $U' = \{0, \dots, d\}$. Since $\ell \nmid c_j$ for every $j$, we have $v_\ell(c_j) = 0$. If $\Phi(j_1) = \Phi(j_2)$ for $j_1, j_2 \in U'$, then $v_\ell(a) m(j_1) = v_\ell(a) m(j_2)$, which forces $m(j_1) = m(j_2)$ because $v_\ell(a) \ge 1$. Hence $D e(j_1) \equiv D e(j_2) \pmod p$. Since $1 \le D < p$, $e(j_1) \equiv e(j_2) \pmod p$, and because $0 \le e(j_1), e(j_2) < p$, we obtain $u_{j_1} = u_{j_2}$ and thus $j_1 = j_2$. Applying Lemma~\ref{lem:shifted-unique-min} with $M_{\mathrm{span}} = 2B$ yields
+\[
+  \gcd\bigl(\Sigma(\mathbf{u}),\, a^p - 1\bigr) \le (w H)^D a^{2B} \le (w H)^B a^{2B}.
+\]
+
+\smallskip\noindent\emph{Proof of~\textnormal{(b)}.} Since $(a^p - 1) \nmid \Sigma(\mathbf{u})$ and $\gcd(a^{u_0}, a^p - 1) = 1$, we have $(a^p - 1) \nmid \sum_{j=0}^{w-1} c_j a^{e(j)}$. Applying Proposition~\ref{prop:carry-merge} to $U = \{0, \dots, d\}$ produces a nonempty subset $U' \subseteq \{0, \dots, d\}$ and modified nonzero coefficients $c'(j)$ with $|c'(j)| \le H_{w-1}$, preserving the $\gcd$ with $a^p - 1$, and satisfying
+\[
+  e(j_1) - e(j_2) \not\equiv v_\ell(c'(j_2)) - v_\ell(c'(j_1)) \pmod p \qquad (\forall j_1 \neq j_2 \in U').
+\]
+Now $v_\ell(a) = 1$, so if $\Phi(j_1) = \Phi(j_2)$ on $U'$, then $D v_\ell(c'(j_1)) + m(j_1) = D v_\ell(c'(j_2)) + m(j_2)$. Reducing modulo $p$ and substituting $m(j) \equiv D e(j) - m_0 \pmod p$ yields
+\[
+  D\bigl(e(j_1) - e(j_2)\bigr) \equiv D\bigl(v_\ell(c'(j_2)) - v_\ell(c'(j_1))\bigr) \pmod p.
+\]
+Canceling the unit $D \pmod p$ contradicts the collision-free property of $(U', c')$. Thus $\Phi$ is injective on $U'$, and Lemma~\ref{lem:shifted-unique-min} gives
+\[
+  \gcd\bigl(\Sigma(\mathbf{u}),\, a^p - 1\bigr) \le (|U'| H_{w-1})^D a^{2B} \le (w H_{w-1})^B a^{2B},
+\]
+with $H_{w-1} \le (2H)^{\gamma^{w-1}}$ by Lemma~\ref{lem:carry-height}.
+\end{proof}
+
+\subsection{Slow-Divergence Weight Asymptotics and Sharpness Counterexamples}\label{subsec:asymptotics-sharpness}
+
+\begin{corollary}[Asymptotic regimes for diverging weights $w(p) \to \infty$]\label{cor:slow-weight}
+Fix $a \ge 2$, a prime divisor $\ell \mid a$, and $H \ge 1$. Under the hypotheses of Theorem~\ref{thm:moving-univariate}:
+\begin{enumerate}
+  \item[\textnormal{(a)}] In the $\ell$-coprime regime of Theorem~\ref{thm:moving-univariate}\textnormal{(a)}, suppose $w = w(p) \ge 2$ satisfies $w(p) = o\bigl(\frac{\log p}{\log\log\log p}\bigr)$ as $p \to \infty$. Then
+  \[
+    \gcd\bigl(\Sigma(\mathbf{u}),\, a^p - 1\bigr) \le a^{o(p)} \qquad (p \to \infty).
+  \]
+  \item[\textnormal{(b)}] In the general-coefficient regime of Theorem~\ref{thm:moving-univariate}\textnormal{(b)} with $v_\ell(a) = 1$, set $\kappa \defeq \log \gamma = \log\bigl(1 + \frac{\log a}{\log \ell}\bigr) > 0$. If $w = w(p) \ge 2$ satisfies $w(p) \le c \sqrt{\log p}$ for any fixed constant $0 < c < \kappa^{-1/2}$, then
+  \[
+    \gcd\bigl(\Sigma(\mathbf{u}),\, a^p - 1\bigr) \le a^{o(p)} \qquad (p \to \infty).
+  \]
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+By Lemma~\ref{lem:dirichlet-spec}(c), $B_{w-1}(p) \le p^{1 - \frac{1}{w}}$. Taking base-$a$ logarithms in Theorem~\ref{thm:moving-univariate}(a) gives
+\[
+  \frac{\log_a \gcd\bigl(\Sigma(\mathbf{u}),\, a^p - 1\bigr)}{p} \le \frac{\log(wH)/\log a + 2}{p^{1/w}} = O_{a, H}\Bigl(\exp\Bigl(\log\log w - \frac{\log p}{w}\Bigr)\Bigr).
+\]
+When $w = o\bigl(\frac{\log p}{\log\log\log p}\bigr)$, write $w = \frac{\log p}{\psi(p) \log\log\log p}$ with $\psi(p) \to \infty$ (for $w \ge 2$). Then $\log\log w \le \log\log\log p + O(1)$, whereas $\frac{\log p}{w} = \psi(p)\log\log\log p$, so
+\[
+  \log\log w - \frac{\log p}{w} \le (1 - \psi(p))\log\log\log p + O(1) \longrightarrow -\infty,
+\]
+proving~(a).
+
+In the general regime~(b), Lemma~\ref{lem:carry-height} gives $\log H_{w-1} \le \gamma^{w-1} \log(2H) = e^{\kappa(w-1)} \log(2H)$. Taking base-$a$ logarithms in Theorem~\ref{thm:moving-univariate}(b) yields
+\[
+  \frac{\log_a \gcd\bigl(\Sigma(\mathbf{u}),\, a^p - 1\bigr)}{p} \le \frac{\log w + e^{\kappa(w-1)} \log(2H) + 2\log a}{p^{1/w} \log a} = O_{a, \ell, H}\Bigl(\exp\Bigl(\kappa w - \frac{\log p}{w}\Bigr)\Bigr).
+\]
+If $2 \le w \le c\sqrt{\log p}$ with $0 < c < \kappa^{-1/2}$, then $\kappa w - \frac{\log p}{w} \le \bigl(\kappa c - \frac{1}{c}\bigr) \sqrt{\log p}$, and $\kappa c^2 < 1$ ensures $\kappa c - \frac{1}{c} < 0$. Hence $\kappa w - \frac{\log p}{w} \to -\infty$ as $p \to \infty$, proving~(b).
+\end{proof}
+
+We now verify that the hypotheses $v_\ell(a) = 1$ (versus $\ell$-coprimality) and primality of $p$ in Theorem~\ref{thm:moving-univariate} cannot be relaxed without exponential counterexamples.
+
+\begin{proposition}[Sharpness at perfect-power bases and composite exponents]\label{prop:sharpness}
+\leavevmode
+\begin{enumerate}
+  \item[\textnormal{(a)}] \textnormal{(Perfect-power base obstruction.)} Let $b \ge 2$, $e \ge 2$, $a \defeq b^e$, and let $p$ be a prime with $p \nmid e$. There exists an integer $1 \le u_1 < p$ such that $(a^p - 1) \nmid (b a^{u_1} - 1)$ and
+  \[
+    \gcd\bigl(b a^{u_1} - 1,\, a^p - 1\bigr) \ge b^p - 1 = a^{p/e} - 1.
+  \]
+  \item[\textnormal{(b)}] \textnormal{(Composite-exponent obstruction.)} For every integer $a \ge 2$ and every composite integer $n$ admitting a proper divisor $1 \le d < n$,
+  \[
+    \gcd(a^d - 1,\, a^n - 1) = a^d - 1.
+  \]
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For~(a), since $p$ is prime and $p \nmid e$, $e$ is invertible modulo $p$. Let $u_1 \in \{1, \dots, p-1\}$ be the unique residue satisfying $e u_1 \equiv -1 \pmod p$ (note $u_1 \neq 0$ because $p \nmid 1$). Writing $e u_1 + 1 = k p$ with $k \ge 1$, we have $b a^{u_1} - 1 = b^{e u_1 + 1} - 1 = (b^p)^k - 1$, which is divisible by $b^p - 1$. Likewise, $a^p - 1 = (b^p)^e - 1$ is divisible by $b^p - 1$, so $b^p - 1 \mid \gcd(b a^{u_1} - 1, a^p - 1)$. Finally, since $b < b^e = a$ and $u_1 \le p - 1$, we have $0 < b a^{u_1} - 1 < a \cdot a^{p-1} - 1 = a^p - 1$, so $(a^p - 1) \nmid (b a^{u_1} - 1)$. (Notice that if $\ell \mid b$, then $\ell \mid c_1 = b$ violates the $\ell$-coprimality of Theorem~\ref{thm:moving-univariate}(a), while $v_\ell(a) = e v_\ell(b) \ge 2$ violates $v_\ell(a) = 1$ in Theorem~\ref{thm:moving-univariate}(b).)
+
+For~(b), writing $n = k d$ gives $(a^d - 1) \mid (a^d)^k - 1 = a^n - 1$, so $\gcd(a^d - 1, a^n - 1) = a^d - 1$.
+\end{proof}
+
+% ============================================================================
+\section{Box-Supported Polynomial-Weight Sums and Nonlinear Toric Orbits}\label{sec:multivariate}
+% ============================================================================
+
+In this section we prove Theorems~\ref{thm:box-toric} and~\ref{thm:multivariate-toric} and present concrete multi-scale numerical benchmarks illustrating the subexponential decay ratio $\log_{10}(\mathrm{Bound})/p$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:box-toric}]
+Let $B \defeq B_d(p)$. Applying Proposition~\ref{prop:simul-mod-approx} to $\mathbf{u} = (u_1, \dots, u_d) \in \mathbb{N}^d$ gives $1 \le D \le B < p$ and $\mathbf{E} = (E_1, \dots, E_d) \in \mathbb{Z}^d$ with $|E_i| \le B$ and $D u_i \equiv E_i \pmod p$ for $1 \le i \le d$. For each $\mathbf{n} = (n_1, \dots, n_d) \in U$, set
+\[
+  e(\mathbf{n}) \defeq \sum_{i=1}^d n_i u_i, \qquad \widetilde{e}(\mathbf{n}) \defeq \sum_{i=1}^d n_i E_i, \qquad m_0 \defeq \min_{\mathbf{n} \in U} \widetilde{e}(\mathbf{n}), \qquad m(\mathbf{n}) \defeq \widetilde{e}(\mathbf{n}) - m_0 \ge 0.
+\]
+Choosing $\mathbf{n}_0 \in U$ achieving the minimum $m_0 = \widetilde{e}(\mathbf{n}_0)$, and using $0 \le n_i, n_{0,i} \le L_i - 1$ for all $\mathbf{n} \in U$, we obtain
+\[
+  0 \le m(\mathbf{n}) = \sum_{i=1}^d (n_i - n_{0,i}) E_i \le \sum_{i=1}^d (L_i - 1) B = B \sum_{i=1}^d (L_i - 1) \defeq M_{\mathrm{span}}.
+\]
+Moreover, $D e(\mathbf{n}) = \sum_{i=1}^d n_i (D u_i) \equiv \widetilde{e}(\mathbf{n}) = m(\mathbf{n}) + m_0 \pmod p$.
+
+Because $\ell \nmid c_{\mathbf{n}}$ for every $\mathbf{n} \in U$, we have $v_\ell(c_{\mathbf{n}}) = 0$. If $\Phi(\mathbf{n}_1) = \Phi(\mathbf{n}_2)$ for $\mathbf{n}_1, \mathbf{n}_2 \in U$, then $v_\ell(a) m(\mathbf{n}_1) = v_\ell(a) m(\mathbf{n}_2)$; since $\ell \mid a$ implies $v_\ell(a) \ge 1$, this forces $m(\mathbf{n}_1) = m(\mathbf{n}_2)$, hence $D e(\mathbf{n}_1) \equiv D e(\mathbf{n}_2) \pmod p$. Canceling $D \in [1, p-1]$ modulo $p$ gives $e(\mathbf{n}_1) \equiv e(\mathbf{n}_2) \pmod p$, which by the mod-$p$ injectivity hypothesis forces $\mathbf{n}_1 = \mathbf{n}_2$. Lemma~\ref{lem:shifted-unique-min} therefore applies directly and yields
+\[
+  \gcd\Bigl(\sum_{\mathbf{n} \in U} c_{\mathbf{n}} a^{e(\mathbf{n})},\, a^p - 1\Bigr) \le (|U| H)^D a^{M_{\mathrm{span}}} \le (|U| H)^B a^{B \sum_{i=1}^d (L_i - 1)}.
+\]
+The asymptotic corollary follows immediately because $B \le p^{\frac{d}{d+1}}$ implies
+\[
+  \log_a \bigl((|U| H)^B a^{B \sum (L_i - 1)}\bigr) \le p^{\frac{d}{d+1}} \Bigl(\frac{\log(|U| H)}{\log a} + \sum_{i=1}^d (L_i - 1)\Bigr) = o(p)
+\]
+whenever $\log(|U| H) = o(p^{\frac{1}{d+1}})$ and each $L_i - 1 = o(p^{\frac{1}{d+1}})$. In particular, if $L_i = \lfloor p^{\theta/d} \rfloor + 1$ for $0 < \theta < \frac{d}{d+1}$, then $\frac{d}{d+1} + \frac{\theta}{d} < 1$, while $\prod_{i=1}^d L_i \asymp p^\theta$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:multivariate-toric}]
+Write $e(\boldsymbol{\nu}) \defeq \sum_{i=1}^d \nu_i u_i$ for $\boldsymbol{\nu} \in U$. Since $(a^p - 1) \nmid \sum_{\boldsymbol{\nu} \in U} c_{\boldsymbol{\nu}} a^{e(\boldsymbol{\nu})}$, Proposition~\ref{prop:carry-merge} yields a nonempty subset $U' \subseteq U$ and nonzero coefficients $c'_{\boldsymbol{\nu}}$ with $|c'_{\boldsymbol{\nu}}| \le H_{W-1}$ such that $\sum_{\boldsymbol{\nu} \in U'} c'_{\boldsymbol{\nu}} a^{e(\boldsymbol{\nu})} \equiv F(a^{\mathbf{u}}) \pmod{a^p - 1}$ and no two distinct $\boldsymbol{\nu}_1, \boldsymbol{\nu}_2 \in U'$ satisfy $e(\boldsymbol{\nu}_1) - e(\boldsymbol{\nu}_2) \equiv v_\ell(c'_{\boldsymbol{\nu}_2}) - v_\ell(c'_{\boldsymbol{\nu}_1}) \pmod p$.
+
+Applying Proposition~\ref{prop:simul-mod-approx} to $\mathbf{u} \in \mathbb{N}^d$ yields $1 \le D \le B_d(p) < p$ and $\mathbf{E} \in \mathbb{Z}^d$ with $|E_i| \le B_d(p)$ and $D u_i \equiv E_i \pmod p$. Setting $\widetilde{e}(\boldsymbol{\nu}) \defeq \sum_{i=1}^d \nu_i E_i$, $m_0 \defeq \min_{\boldsymbol{\nu} \in U'} \widetilde{e}(\boldsymbol{\nu})$, and $m(\boldsymbol{\nu}) \defeq \widetilde{e}(\boldsymbol{\nu}) - m_0$, the degree bound $0 \le \nu_i \le K_i$ gives $0 \le m(\boldsymbol{\nu}) \le B_d(p) \sum_{i=1}^d K_i \defeq M_{\mathrm{span}}$, and $D e(\boldsymbol{\nu}) \equiv m(\boldsymbol{\nu}) + m_0 \pmod p$ for all $\boldsymbol{\nu} \in U'$.
+
+Since $v_\ell(a) = 1$, if $\Phi(\boldsymbol{\nu}_1) = \Phi(\boldsymbol{\nu}_2)$ for distinct $\boldsymbol{\nu}_1, \boldsymbol{\nu}_2 \in U'$, then
+\[
+  D\, v_\ell(c'_{\boldsymbol{\nu}_1}) + m(\boldsymbol{\nu}_1) = D\, v_\ell(c'_{\boldsymbol{\nu}_2}) + m(\boldsymbol{\nu}_2).
+\]
+Reducing modulo $p$, substituting $m(\boldsymbol{\nu}) \equiv D e(\boldsymbol{\nu}) - m_0 \pmod p$, and canceling the invertible factor $D \pmod p$ produces a carry collision $e(\boldsymbol{\nu}_1) - e(\boldsymbol{\nu}_2) \equiv v_\ell(c'_{\boldsymbol{\nu}_2}) - v_\ell(c'_{\boldsymbol{\nu}_1}) \pmod p$, contradicting Proposition~\ref{prop:carry-merge}(ii). Hence $\Phi$ is injective on $U'$, and Lemma~\ref{lem:shifted-unique-min} completes the proof:
+\[
+  \gcd\bigl(F(a^{\mathbf{u}}),\, a^p - 1\bigr) \le (|U'| H_{W-1})^D a^{M_{\mathrm{span}}} \le (W H_{W-1})^{B_d(p)} a^{B_d(p) \sum_{i=1}^d K_i}.
+\]
+\end{proof}
+
+Table~\ref{tab:benchmarks} displays exact numerical values of the effective upper bounds of Theorems~\ref{thm:moving-univariate}(a) and~\ref{thm:box-toric} at base $a = 10$ and height $H = 3$ across four prime scales $p \in \{29, 199, 1009, 10007\}$, confirming the monotonic decay of $\frac{\log_{10}(\mathrm{Bound})}{p}$ below $1$.
+
+\begin{table}[htbp]
+\centering
+\caption{Multi-scale numerical benchmarks ($a = 10$, $H = 3$) for moving univariate sums (Theorem~\ref{thm:moving-univariate}(a), $w \in \{2,3,4\}$) and box-supported polynomial-weight sums (Theorem~\ref{thm:box-toric}, $d \in \{1,2\}$ with $L_i = \lfloor p^{1/(3d)}\rfloor + 1$ and $|U| = L_i^d$).}
+\label{tab:benchmarks}
+\vspace{4pt}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}Xlrrrr@{}}
+\toprule
+\textbf{Regime} & \textbf{Metric} & $p = 29$ & $p = 199$ & $p = 1009$ & $p = 10007$ \\
+\midrule
+Univariate, $w=2$ ($d=1$) & $B_1(p)$ & $5$ & $14$ & $31$ & $100$ \\
+ & $\log_{10}(\mathrm{Bound})$ & $13.89076$ & $38.89412$ & $86.12269$ & $277.81513$ \\
+ & $\log_{10}(\mathrm{Bound})/p$ & $0.47899$ & $0.19545$ & $0.08535$ & $0.02776$ \\[4pt]
+Univariate, $w=3$ ($d=2$) & $B_2(p)$ & $9$ & $34$ & $100$ & $464$ \\
+ & $\log_{10}(\mathrm{Bound})$ & $26.58818$ & $100.44425$ & $295.42425$ & $1370.76852$ \\
+ & $\log_{10}(\mathrm{Bound})/p$ & $0.91683$ & $0.50474$ & $0.29279$ & $0.13698$ \\[4pt]
+Univariate, $w=4$ ($d=3$) & $B_3(p)$ & $12$ & $52$ & $179$ & $1000$ \\
+ & $\log_{10}(\mathrm{Bound})$ & $36.95017$ & $160.11742$ & $551.17344$ & $3079.18125$ \\
+ & $\log_{10}(\mathrm{Bound})/p$ & $1.27414$ & $0.80461$ & $0.54626$ & $0.30770$ \\[4pt]
+Box, $d=1$, $|U|=\lfloor p^{1/3}\rfloor+1$ & $(|U|, B_1(p))$ & $(4, 5)$ & $(6, 14)$ & $(11, 31)$ & $(22, 100)$ \\
+ & $\log_{10}(\mathrm{Bound})/p$ & $0.70331$ & $0.44007$ & $0.35389$ & $0.22804$ \\[4pt]
+Box, $d=2$, $|U|=(\lfloor p^{1/6}\rfloor+1)^2$ & $(|U|, B_2(p))$ & $(4, 9)$ & $(9, 34)$ & $(16, 100)$ & $(25, 464)$ \\
+ & $\log_{10}(\mathrm{Bound})/p$ & $0.95561$ & $0.92797$ & $0.76127$ & $0.45788$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================
+\section{Quadratic Lucas Sequences and the Unit-Torus Dichotomy}\label{sec:lucas}
+% ============================================================================
+
+We now extend the $a$-circulant resultant framework from rational integers to quadratic Lucas sequences $U_n(P_L, Q_L)$ and prove both halves of Theorem~\ref{thm:lucas-dichotomy}.
+
+\subsection{Universal Quadratic Order Ring and Finite Hensel Lifting}\label{subsec:quad-ring}
+
+For $P_L, Q_L \in \mathbb{Z}$, consider the universal quadratic integer ring $\mathcal{R}_{P_L, Q_L} \defeq \mathbb{Z}[X]/(X^2 - P_L X + Q_L)$, represented explicitly on $\mathbb{Z} \times \mathbb{Z}$ via the $\mathbb{Z}$-basis $\{1, \alpha\}$ with $\alpha^2 = P_L \alpha - Q_L$ and conjugate root $\beta \defeq P_L - \alpha$, so that $\alpha + \beta = P_L$ and $\alpha \beta = Q_L$. The Galois involution $\sigma(x + y\alpha) \defeq (x + P_L y) - y\alpha$ is a ring endomorphism satisfying $\sigma(\alpha) = \beta$, $\sigma(\beta) = \alpha$, and
+\[
+  z \cdot \sigma(z) = N(z) \defeq x^2 + P_L x y + Q_L y^2 \in \mathbb{Z} \qquad (z = x + y\alpha).
+\]
+In particular, the norm is multiplicative: $N(zw) = N(z) N(w)$. Define the Lucas sequence of the first kind by $U_0(P_L, Q_L) = 0$, $U_1(P_L, Q_L) = 1$, and $U_{n+2}(P_L, Q_L) = P_L U_{n+1}(P_L, Q_L) - Q_L U_n(P_L, Q_L)$. A straightforward induction verifies the universal Binet identity in $\mathcal{R}_{P_L, Q_L}$:
+\begin{equation}\label{eq:binet-ring}
+  \alpha^n - \beta^n = U_n(P_L, Q_L)(\alpha - \beta) \qquad (n \ge 0),
+\end{equation}
+as well as the congruence $U_{n+1}(P_L, Q_L) \equiv P_L^n \pmod{Q_L}$. Consequently, whenever $\gcd(P_L, Q_L) = 1$ and $p \ge 2$, we automatically have $\gcd(Q_L, U_p(P_L, Q_L)) = 1$.
+
+\begin{lemma}[Finite Hensel lifting]\label{lem:hensel}
+Let $P_L, Q_L \in \mathbb{Z}$ satisfy $\gcd(P_L, Q_L) = 1$, and let $\ell$ be a prime dividing $Q_L$. Then $\ell \nmid P_L$, and for every integer $N \ge 1$ there exists $t_N \in \mathbb{Z}$ such that
+\[
+  \ell \mid t_N \qquad \text{and} \qquad \ell^N \mid \bigl(t_N^2 - P_L t_N + Q_L\bigr).
+\]
+Consequently, $\varphi_N(x + y\alpha) \defeq x + y t_N \pmod{\ell^N}$ defines a ring homomorphism $\varphi_N : \mathcal{R}_{P_L, Q_L} \to \mathbb{Z}/\ell^N\mathbb{Z}$ mapping $\alpha \mapsto \alpha_{\mathbb{Z}} \defeq t_N$ and $\beta \mapsto \beta_{\mathbb{Z}} \defeq P_L - t_N$. Moreover, if $N > v_Q \defeq v_\ell(Q_L) \ge 1$, then $v_\ell(\alpha_{\mathbb{Z}}) = v_Q$ and $v_\ell(\beta_{\mathbb{Z}}) = 0$.
+\end{lemma}
+
+\begin{proof}
+Since $\ell \mid Q_L$ and $\gcd(P_L, Q_L) = 1$, we have $\ell \nmid P_L$. We construct $t_N$ by induction on $N \ge 1$. For $N = 1$, take $t_1 = 0$, which satisfies $\ell \mid 0$ and $\ell \mid Q_L$. Given $t_N$ with $\ell \mid t_N$ and $t_N^2 - P_L t_N + Q_L = s \ell^N$ ($s \in \mathbb{Z}$), note that $d \defeq 2 t_N - P_L \equiv -P_L \not\equiv 0 \pmod \ell$. Choosing $k \in \{0, \dots, \ell - 1\}$ such that $s + k d \equiv 0 \pmod \ell$ and setting $t_{N+1} \defeq t_N + k \ell^N$, we have $\ell \mid t_{N+1}$ and
+\[
+  t_{N+1}^2 - P_L t_{N+1} + Q_L = \ell^N(s + k d) + k^2 \ell^{2N} \equiv 0 \pmod{\ell^{N+1}}.
+\]
+Because $t_N^2 - P_L t_N + Q_L \equiv 0 \pmod{\ell^N}$, $\varphi_N$ respects the defining relation $\alpha^2 = P_L \alpha - Q_L$ and is a ring homomorphism. Since $\ell \mid \alpha_{\mathbb{Z}}$ and $\ell \nmid P_L$, we have $\ell \nmid \beta_{\mathbb{Z}} = P_L - \alpha_{\mathbb{Z}}$, so $v_\ell(\beta_{\mathbb{Z}}) = 0$. Finally, $\alpha_{\mathbb{Z}} \beta_{\mathbb{Z}} - Q_L = -(t_N^2 - P_L t_N + Q_L) \equiv 0 \pmod{\ell^N}$; when $N > v_Q$, $v_\ell(\alpha_{\mathbb{Z}} \beta_{\mathbb{Z}}) = v_\ell(Q_L) = v_Q$, whence $v_\ell(\alpha_{\mathbb{Z}}) = v_Q$ and $\alpha_{\mathbb{Z}} \neq 0$.
+\end{proof}
+
+\subsection{Non-Unit Effective Bound: Proof of \texorpdfstring{Theorem~\ref{thm:lucas-dichotomy}(a)}{Theorem 1.4(a)}}\label{subsec:lucas-nonunit}
+
+\begin{proof}[Proof of Theorem~\ref{thm:lucas-dichotomy}(a)]
+Set $d \defeq w - 1 \ge 1$, $B \defeq B_d(p) = B_{w-1}(p)$, $\Sigma \defeq \sum_{j=0}^{w-1} c_j \alpha^{u_j} \beta^{p - u_j} \in \mathcal{R}_{P_L, Q_L}$, and $g \defeq \gcd(N(\Sigma), U_p(P_L, Q_L))$. By~\eqref{eq:binet-ring}, $g \mid (\alpha^p - \beta^p)$ in $\mathcal{R}_{P_L, Q_L}$. Since $\gcd(Q_L, U_p(P_L, Q_L)) = 1$, we have $\gcd(Q_L, g) = 1$. Moreover, for any $A_1 + B_1 = A_2 + B_2$ with $A_1 \equiv A_2 \pmod p$ (say $A_2 = A_1 + k p$, $B_1 = B_2 + k p$),
+\[
+  \alpha^{A_1} \beta^{B_1} - \alpha^{A_2} \beta^{B_2} = -\alpha^{A_1} \beta^{B_2} \bigl((\alpha^p)^k - (\beta^p)^k\bigr) \equiv 0 \pmod g.
+\]
+
+\smallskip\noindent\emph{Step 1: Simultaneous modular approximation and homogeneous circulant matrix.}
+Let $e(j) \defeq u_j - u_0$ ($0 \le j \le w-1$). Applying Proposition~\ref{prop:simul-mod-approx} to $(e(1), \dots, e(d))$ yields $1 \le D \le B < p$ and $E_1, \dots, E_d \in \mathbb{Z}$ with $|E_i| \le B$ and $D e(i) \equiv E_i \pmod p$. Defining $\widetilde{e}(0) = 0$, $\widetilde{e}(j) = E_j$ ($j \ge 1$), $m_0 \defeq \min_j \widetilde{e}(j)$, and $m_j \defeq \widetilde{e}(j) - m_0$, we obtain $0 \le m_j \le 2B$ and $D e(j) \equiv m_j + m_0 \pmod p$ for every $0 \le j \le w-1$. Because $1 \le D < p$ and $0 \le u_j < p$, the map $j \mapsto m_j$ is strictly injective on $\{0, \dots, w-1\}$; let $j_{\min}$ and $j_{\max}$ be the unique indices achieving $m_{j_{\min}} = 0$ and $m_{j_{\max}} = \max_j m_j$, respectively, and set $K_{\max} \defeq \lfloor m_{j_{\max}} / D \rfloor$, so $D K_{\max} \le 2B$.
+
+Define the homogeneous bucketed coefficients $b_{\mathrm{hom}}(r) \in \mathcal{R}_{P_L, Q_L}$ ($0 \le r \le D-1$) and the $D \times D$ homogeneous circulant matrix $M_{\mathrm{hom}} \in M_{D \times D}(\mathcal{R}_{P_L, Q_L})$ by
+\begin{gather*}
+  b_{\mathrm{hom}}(r) \defeq \sum_{\substack{0 \le j \le w-1 \\ m_j \equiv r \pmod D}} c_j \alpha^{\lfloor m_j / D \rfloor} \beta^{K_{\max} - \lfloor m_j / D \rfloor}, \\
+  (M_{\mathrm{hom}})_{i,j} \defeq
+  \begin{cases}
+    \beta\, b_{\mathrm{hom}}(i - j) & \text{if } j \le i, \\
+    \alpha\, b_{\mathrm{hom}}(i + D - j) & \text{if } i < j.
+  \end{cases}
+\end{gather*}
+
+\smallskip\noindent\emph{Step 2: Norm divisibility $g \mid N(\det M_{\mathrm{hom}})$.}
+Choose $f \in \mathbb{N}$ with $D f \equiv 1 \pmod p$ and put $X \defeq \alpha^f$, $Y \defeq \beta^f$, and $S_{\mathrm{hom}} \defeq \sum_{r=0}^{D-1} b_{\mathrm{hom}}(r) X^r Y^{D-1-r}$. Since $D f \equiv 1 \pmod p$, the homogeneous congruence yields $g \mid (\beta X^D - \alpha Y^D)$ in $\mathcal{R}_{P_L, Q_L}$. Using the column vector $v_j = X^j Y^{D-1-j}$ in the adjugate identity $(M_{\mathrm{hom}}^T \adj(M_{\mathrm{hom}}^T) v)_0 = \det(M_{\mathrm{hom}}) Y^{D-1}$ and multiplying by $Y^{D-1}$, we obtain $K_0 \in \mathcal{R}_{P_L, Q_L}$ such that
+\[
+  \det(M_{\mathrm{hom}}) Y^{2(D-1)} \equiv S_{\mathrm{hom}} K_0 \pmod g.
+\]
+Furthermore, setting $M_{\mathrm{tot}} \defeq D K_{\max} + D - 1$, $m'_0 \defeq m_0 \bmod p$, $T \defeq p(K_{\max} + f(M_{\mathrm{tot}} + m'_0) + 1)$, $A_{\mathrm{mult}} \defeq u_0 + f m'_0$, and $B_{\mathrm{mult}} \defeq 2T + p - K_{\max} - f M_{\mathrm{tot}} - A_{\mathrm{mult}} + f D K_{\max}$, each summand of $\alpha^{A_{\mathrm{mult}}} \beta^{B_{\mathrm{mult}}} S_{\mathrm{hom}}$ is congruent modulo $g$ to the corresponding summand of $(\alpha\beta)^T \Sigma$, because $\alpha Y^D \equiv \beta X^D \pmod g$ and $A_{\mathrm{mult}} + f m_j \equiv u_j + T \pmod p$ with matching total degree $2T + p$. Combining these two congruences and taking norms gives
+\[
+  N\bigl(\alpha^{A_{\mathrm{mult}}} \beta^{B_{\mathrm{mult}}} Y^{2(D-1)}\bigr) N(\det M_{\mathrm{hom}}) \equiv N\bigl((\alpha\beta)^T K_0\bigr) N(\Sigma) \equiv 0 \pmod g.
+\]
+Since $N(\alpha) = N(\beta) = Q_L$ and $\gcd(Q_L, g) = 1$, canceling the $Q_L$-power yields $g \mid N(\det M_{\mathrm{hom}})$.
+
+\smallskip\noindent\emph{Step 3: Non-vanishing of $N(\det M_{\mathrm{hom}})$ via finite Hensel lifting.}
+Let $v_Q \defeq v_\ell(Q_L) \ge 1$ and $N \defeq D(K_{\max}+1) v_Q + 1 > v_Q$. By Lemma~\ref{lem:hensel}, let $\varphi_N : \mathcal{R}_{P_L, Q_L} \to \mathbb{Z}/\ell^N\mathbb{Z}$ send $\alpha \mapsto \alpha_{\mathbb{Z}}$, $\beta \mapsto \beta_{\mathbb{Z}}$ with $v_\ell(\alpha_{\mathbb{Z}}) = v_Q$ and $v_\ell(\beta_{\mathbb{Z}}) = 0$. Define two integer matrices $M_1, M_2 \in M_{D \times D}(\mathbb{Z})$ by replacing $(\alpha, \beta)$ with $(\alpha_{\mathbb{Z}}, \beta_{\mathbb{Z}})$ in $M_{\mathrm{hom}}$ for $M_1$, and with $(\beta_{\mathbb{Z}}, \alpha_{\mathbb{Z}})$ (corresponding to the Galois conjugate $\sigma(M_{\mathrm{hom}})$) for $M_2$:
+\[
+  b_1(r) \defeq \sum_{m_j \equiv r (D)} c_j \alpha_{\mathbb{Z}}^{\lfloor m_j/D \rfloor} \beta_{\mathbb{Z}}^{K_{\max} - \lfloor m_j/D \rfloor}, \qquad
+  b_2(r) \defeq \sum_{m_j \equiv r (D)} c_j \beta_{\mathbb{Z}}^{\lfloor m_j/D \rfloor} \alpha_{\mathbb{Z}}^{K_{\max} - \lfloor m_j/D \rfloor}.
+\]
+By construction, $\det(M_1) \equiv \varphi_N(\det M_{\mathrm{hom}}) \pmod{\ell^N}$ and $\det(M_2) \equiv \varphi_N(\sigma(\det M_{\mathrm{hom}})) \pmod{\ell^N}$, whence
+\[
+  \det(M_1) \det(M_2) \equiv \varphi_N\bigl(\det(M_{\mathrm{hom}})\,\sigma(\det M_{\mathrm{hom}})\bigr) = N(\det M_{\mathrm{hom}}) \pmod{\ell^N}.
+\]
+We bound the $\ell$-adic valuations of $\det(M_1)$ and $\det(M_2)$ separately:
+\begin{itemize}
+  \item \emph{For $M_1$:} In bucket $r = 0$, the unique minimal index $j_{\min}$ satisfies $m_{j_{\min}} = 0$, giving a term $c_{j_{\min}} \beta_{\mathbb{Z}}^{K_{\max}}$ not divisible by $\ell$ (since $\ell \nmid c_{j_{\min}}$ and $\ell \nmid \beta_{\mathbb{Z}}$), while every other $j$ in bucket $0$ has $m_j > 0$ and $D \mid m_j$, hence $\lfloor m_j / D \rfloor \ge 1$ and $\ell \mid \alpha_{\mathbb{Z}}^{\lfloor m_j/D \rfloor}$. Thus $\ell \nmid b_1(0)$. Consequently, the identity permutation contributes $(\beta_{\mathbb{Z}} b_1(0))^D \not\equiv 0 \pmod\ell$, whereas every $\sigma \neq \mathrm{id}$ has at least one column $j_0$ with $\sigma(j_0) < j_0$, picking up a factor $\alpha_{\mathbb{Z}} \equiv 0 \pmod\ell$. Therefore $\ell \nmid \det(M_1)$, i.e.\ $v_\ell(\det M_1) = 0$.
+  \item \emph{For $M_2$:} Set $r_{\max} \defeq m_{j_{\max}} \bmod D$. For $j \neq j_{\max}$ in bucket $r_{\max}$, injectivity of $m$ forces $m_j < m_{j_{\max}}$ and thus $\lfloor m_j/D \rfloor < K_{\max}$, so $\ell \mid \alpha_{\mathbb{Z}}^{K_{\max} - \lfloor m_j/D \rfloor}$, while the $j_{\max}$ term $c_{j_{\max}} \beta_{\mathbb{Z}}^{K_{\max}}$ is $\ell$-coprime; hence $v_\ell(b_2(r_{\max})) = 0$. For any $r \neq r_{\max}$ with $b_2(r) \neq 0$, let $j_r$ minimize $(K_{\max} - \lfloor m_j/D \rfloor) v_Q$ in bucket $r$; then $v_\ell(b_2(r)) \ge (K_{\max} - \lfloor m_{j_r}/D \rfloor) v_Q$, so
+  \begin{align*}
+    D\, v_\ell(b_2(r)) + v_Q(D - r) &\ge v_Q\bigl(D(K_{\max} + 1) - m_{j_r}\bigr) \\
+    &> v_Q\bigl(D(K_{\max} + 1) - m_{j_{\max}}\bigr) = (D - r_{\max}) v_Q.
+  \end{align*}
+  Applying the exact dual of Proposition~\ref{prop:padic-nonzero} (swapping the roles of $r$ and $D - r$) shows that the cyclic shift $\sigma_{\max}(j) \equiv j + r_{\max} \pmod D$ achieves the strictly minimal $\ell$-adic valuation $W_2^* \defeq (D - r_{\max}) v_Q$ in the Leibniz expansion of $\det(M_2)$. Hence $\det(M_2) \neq 0$ and
+  \[
+    v_\ell(\det M_2) \le (D - r_{\max}) v_Q \le D v_Q < D(K_{\max}+1) v_Q + 1 = N.
+  \]
+\end{itemize}
+Combining both parts gives $v_\ell(\det(M_1) \det(M_2)) < N$, so $\ell^N \nmid \det(M_1) \det(M_2)$, forcing $N(\det M_{\mathrm{hom}}) \neq 0$.
+
+\smallskip\noindent\emph{Step 4: Complex double-embedding upper bound.}
+Let $\alpha_{\mathbb{C}}, \beta_{\mathbb{C}} \in \mathbb{C}$ be the complex roots of $X^2 - P_L X + Q_L = 0$, and let $\psi_1, \psi_2 : \mathcal{R}_{P_L, Q_L} \to \mathbb{C}$ map $\alpha$ to $\alpha_{\mathbb{C}}$ and $\beta_{\mathbb{C}}$, respectively, so $N(z) = \psi_1(z) \psi_2(z)$. Put $R_0 \defeq |P_L| + |Q_L| \ge 2$. If $|\alpha_{\mathbb{C}}| > 1$, then $|\alpha_{\mathbb{C}}|^2 = |P_L \alpha_{\mathbb{C}} - Q_L| \le (|P_L| + |Q_L|) |\alpha_{\mathbb{C}}|$, so $|\alpha_{\mathbb{C}}| \le R_0$; if $|\alpha_{\mathbb{C}}| \le 1$, then $|\alpha_{\mathbb{C}}| \le R_0$ automatically. The same holds for $\beta_{\mathbb{C}}$. Expanding $\psi_\iota(\det M_{\mathrm{hom}})$ ($i=1,2$) exactly as in Proposition~\ref{prop:det-bound} (with trivial weights $w_{i,j} = 1$), each column sum is bounded by
+\[
+  \sum_{i=0}^{D-1} \bigl|\psi_\iota\bigl((M_{\mathrm{hom}})_{i,j}\bigr)\bigr| \le R_0 \sum_{r=0}^{D-1} |\psi_\iota(b_{\mathrm{hom}}(r))| \le w H R_0^{K_{\max} + 1},
+\]
+so $|\psi_\iota(\det M_{\mathrm{hom}})| \le (w H)^D R_0^{D(K_{\max} + 1)}$. Multiplying the two embeddings and using $D \le B$ and $2 D(K_{\max} + 1) \le 2(2B + B) = 6B$, we conclude
+\[
+  g \le \bigl|N(\det M_{\mathrm{hom}})\bigr| = \bigl|\psi_1(\det M_{\mathrm{hom}})\bigr|\,\bigl|\psi_2(\det M_{\mathrm{hom}})\bigr| \le (w H)^{2B} (|P_L| + |Q_L|)^{6B}.
+\]
+\end{proof}
+
+\begin{remark}[Obstruction to non-homogeneous rational combinations $\sum c_j U_{u_j}$]
+Theorem~\ref{thm:lucas-dichotomy}(a) is formulated for the norm of the homogeneous sum $\sum_{j=0}^{w-1} c_j \alpha^{u_j} \beta^{p - u_j}$ rather than a non-homogeneous combination $\sum_{j=0}^{w-1} c_j U_{u_j}(P_L, Q_L)$. When $|Q_L| \ge 2$, $\beta = Q_L \alpha^{-1}$ carries a nontrivial factor $Q_L$, so clearing denominators in $\sum c_j (\alpha^{u_j} - \beta^{u_j})$ introduces a moving weight $Q_L^{u_j}$ alongside $(\alpha/\beta)^{u_j}$; one cannot reduce $\sum c_j U_{u_j}$ to a fixed-coefficient sparse polynomial in a single ratio unless $Q_L = \pm 1$, which is precisely the unit-torus regime where part~(b) shows exponential breakdown.
+\end{remark}
+
+\subsection{Unit-Torus Breakdown at \texorpdfstring{$(P_L, Q_L) = (7,1)$}{(P\_L, Q\_L) = (7,1)}: Proof of \texorpdfstring{Theorem~\ref{thm:lucas-dichotomy}(b)}{Theorem 1.4(b)}}\label{subsec:lucas-unit}
+
+\begin{proof}[Proof of Theorem~\ref{thm:lucas-dichotomy}(b)]
+Let $\varphi \defeq \frac{1+\sqrt{5}}{2}$ and $\bar{\varphi} \defeq \frac{1-\sqrt{5}}{2}$ be the golden ratio and its conjugate, satisfying $\varphi^2 = \varphi + 1$, $\varphi\bar{\varphi} = -1$, and $\varphi - \bar{\varphi} = \sqrt{5}$. Since $\varphi^4 = 3\varphi + 2$ and $\bar{\varphi}^4 = 3\bar{\varphi} + 2$, we have $\varphi^4 + \bar{\varphi}^4 = 7$ and $\varphi^4 \bar{\varphi}^4 = 1$. Thus the two real embeddings $\psi_1, \psi_2 : \mathcal{R}_{7,1} \to \mathbb{R}$ are given by $\psi_1(\alpha) = \varphi^4$, $\psi_1(\beta) = \bar{\varphi}^4$, and $\psi_2(\alpha) = \bar{\varphi}^4$, $\psi_2(\beta) = \varphi^4$, with $N(z) = \psi_1(z)\psi_2(z)$.
+
+By~\eqref{eq:binet-ring} and $\varphi^4 - \bar{\varphi}^4 = 3\sqrt{5}$,
+\[
+  3 U_p(7,1) = \frac{\varphi^{4p} - \bar{\varphi}^{4p}}{\sqrt{5}} = F_{4p} = F_{2p} L_{2p}, \qquad L_{2p} \defeq F_{2p+1} + F_{2p-1}.
+\]
+Because the Fibonacci sequence modulo $3$ is periodic of period $8$ ($0,1,1,2,0,2,2,1 \pmod 3$) and every odd prime $p$ satisfies $2p \equiv 2$ or $6 \pmod 8$, one checks by direct period reduction that $3 \mid (F_{n+1} + F_{n-1})$ whenever $n \equiv 2, 6 \pmod 8$. Hence $3 \mid L_{2p}$, and therefore $F_{2p} \mid U_p(7,1)$ for every odd prime $p$.
+
+Now fix a prime $p \ge 7$ and split according to $p \bmod 4$:
+\begin{itemize}
+  \item \emph{Case 1: $p = 4m + 1$ ($m \ge 3$).} Choose $\mathbf{u} = (m, m+1, 3m, 3m+1)$ and $\mathbf{c} = (-8, -1, 1, 8)$. Since $m \ge 3$, we have $0 < u_0 < u_1 < u_2 < u_3 < p$, with $2u_0, 2u_1 < p$ and $2u_2, 2u_3 \ge p$. Using $\varphi^4 \bar{\varphi}^4 = 1$, each term $\psi_1(\alpha^k \beta^{p-k})$ equals $\varphi^{4(2k-p)}$ if $2k \ge p$ and $\bar{\varphi}^{4(p-2k)}$ if $2k < p$. Evaluating at $\mathbf{u}$ gives exponents
+  \begin{gather*}
+    4(p - 2m) = 8m + 4, \qquad 4\bigl(p - 2(m+1)\bigr) = 8m - 4, \\
+    4(6m - p) = 8m - 4, \qquad 4(6m + 2 - p) = 8m + 4.
+  \end{gather*}
+  Consequently, using the exact identity $8 \varphi^8 + 1 = 8(21\varphi + 13) + 1 = 21(8\varphi + 5) = 21\varphi^6$ (and the conjugate identity $8\bar{\varphi}^8 + 1 = 21\bar{\varphi}^6$), we obtain
+  \begin{align*}
+    \psi_1(\Sigma(\mathbf{u})) &= \bigl(8 \varphi^{8m+4} + \varphi^{8m-4}\bigr) - \bigl(8 \bar{\varphi}^{8m+4} + \bar{\varphi}^{8m-4}\bigr) \\
+    &= \varphi^{8m-4}(8\varphi^8 + 1) - \bar{\varphi}^{8m-4}(8\bar{\varphi}^8 + 1) = 21\bigl(\varphi^{8m+2} - \bar{\varphi}^{8m+2}\bigr) = 21\sqrt{5}\, F_{2p}.
+  \end{align*}
+  \item \emph{Case 2: $p = 4m + 3$ ($m \ge 1$).} Choose $\mathbf{u} = (m, m+1, 3m+2, 3m+3)$ and $\mathbf{c} = (-1, -8, 8, 1)$. Again $0 < u_0 < u_1 < u_2 < u_3 < p$, with $2u_0, 2u_1 < p$ and $2u_2, 2u_3 \ge p$, and the reduced exponents are $8m+12, 8m+4, 8m+4, 8m+12$. Using $\varphi^8 + 8 = (21\varphi + 13) + 8 = 21(\varphi + 1) = 21\varphi^2$ (and its conjugate $\bar{\varphi}^8 + 8 = 21\bar{\varphi}^2$), we find
+  \begin{align*}
+    \psi_1(\Sigma(\mathbf{u})) &= \bigl(\varphi^{8m+12} + 8\varphi^{8m+4}\bigr) - \bigl(\bar{\varphi}^{8m+12} + 8\bar{\varphi}^{8m+4}\bigr) \\
+    &= \varphi^{8m+4}(\varphi^8 + 8) - \bar{\varphi}^{8m+4}(\bar{\varphi}^8 + 8) = 21\bigl(\varphi^{8m+6} - \bar{\varphi}^{8m+6}\bigr) = 21\sqrt{5}\, F_{2p}.
+  \end{align*}
+\end{itemize}
+In both cases $\psi_1(\Sigma(\mathbf{u})) = 21\sqrt{5}\, F_{2p}$ and $\psi_2(\Sigma(\mathbf{u})) = -21\sqrt{5}\, F_{2p}$. Since $\psi_1(\alpha - \beta) = 3\sqrt{5}$ and $\psi_2(\alpha - \beta) = -3\sqrt{5}$, and the pair $(\psi_1, \psi_2) : \mathcal{R}_{7,1} \to \mathbb{R}^2$ is injective, we conclude the exact ring identity
+\[
+  \Sigma(\mathbf{u}) = 7(\alpha - \beta) F_{2p} \quad \text{in } \mathcal{R}_{7,1}.
+\]
+For $p \ge 7$, $L_{2p} = F_{2p+1} + F_{2p-1} \ge F_{15} + F_{13} = 610 + 233 = 843 > 21$, so
+\[
+  0 < |\psi_1(\Sigma(\mathbf{u}))| = 21\sqrt{5}\, F_{2p} < \sqrt{5}\, F_{2p} L_{2p} = \sqrt{5}\, F_{4p} = |\psi_1(\alpha^p - \beta^p)|.
+\]
+If $(\alpha^p - \beta^p) \mid \Sigma(\mathbf{u})$ with quotient $q \in \mathcal{R}_{7,1}$, then $|\psi_1(q)| < 1$ and likewise $|\psi_2(q)| < 1$, whence $|N(q)| = |\psi_1(q)\psi_2(q)| < 1$, forcing $N(q) = 0$ and thus $N(\Sigma(\mathbf{u})) = 0$, contradicting $N(\Sigma(\mathbf{u})) = -(21\sqrt{5} F_{2p})^2 \neq 0$. Therefore $(\alpha^p - \beta^p) \nmid \Sigma(\mathbf{u})$. Finally, $N(\Sigma(\mathbf{u})) = N(7(\alpha - \beta)) F_{2p}^2$ is divisible by $F_{2p}$, and since $F_{2p} \mid U_p(7,1)$ as well, we obtain $F_{2p} \mid \gcd(N(\Sigma(\mathbf{u})), U_p(7,1))$.
+\end{proof}
+
+Table~\ref{tab:lucas-dichotomy} numerically illustrates this sharp structural bifurcation between the effective non-unit bounds for $U_p(1,2)$, $U_p(3,4)$, and $U_p(7,11)$ (Theorem~\ref{thm:lucas-dichotomy}(a) with $w=2, H=3$) and the Fibonacci exponential breakdown on $U_p(7,1)$ (Theorem~\ref{thm:lucas-dichotomy}(b) with $w=4, H=8$). Note that at the classical Ramanujan--Nagell index $p = 13$ for $(P_L, Q_L) = (1, 2)$, $|U_{13}(1,2)| = 1$ (since $2^{13}-7$ corresponds to $V_{13}$/Mersenne-type sign cancellations), whereas for all large primes $\log_{10}(\mathrm{Bound}) / \log_{10}|U_p(P_L,Q_L)| \to 0$ in the non-unit regime while $\log_{10} F_{2p} / \log_{10} U_p(7,1) \to \frac{1}{2}$ on the unit torus.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of non-unit effective bounds (Theorem~\ref{thm:lucas-dichotomy}(a), $w=2, H=3$) against unit-torus exponential breakdown on $U_p(7,1)$ (Theorem~\ref{thm:lucas-dichotomy}(b), $w=4, H=8$).}
+\label{tab:lucas-dichotomy}
+\vspace{4pt}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}Xlrrrrr@{}}
+\toprule
+\textbf{Sequence} & \textbf{Quantity} & $p = 13$ & $p = 29$ & $p = 199$ & $p = 1009$ & $p = 10007$ \\
+\midrule
+$U_p(1,2)$ ($\Delta=-7$) & $\log_{10}|U_p|$ & $0.000$ ($|U_{13}|=1$) & $3.937$ & $29.805$ & $151.740$ & $1506.071$ \\
+ & $\log_{10}(\mathrm{Bound})$ & $13.257$ & $22.095$ & $61.866$ & $136.990$ & $441.903$ \\[4pt]
+$U_p(3,4)$ ($\Delta=-7$) & $\log_{10}|U_p|$ & $2.258$ & $8.542$ & $59.587$ & $303.197$ & $3011.929$ \\
+ & $\log_{10}(\mathrm{Bound})$ & $19.881$ & $33.134$ & $92.776$ & $205.434$ & $662.689$ \\[4pt]
+$U_p(7,11)$ ($\Delta=5$) & $\log_{10}|U_p|$ & $8.288$ & $18.920$ & $131.877$ & $670.088$ & $6648.873$ \\
+ & $\log_{10}(\mathrm{Bound})$ & $27.264$ & $45.440$ & $127.231$ & $281.726$ & $908.794$ \\[4pt]
+$U_p(7,1)$ (Unit torus) & $\log_{10} U_p$ & $10.041$ & $23.416$ & $165.528$ & $842.648$ & $8364.531$ \\
+ & $\log_{10} F_{2p}$ & $5.084$ & $11.772$ & $82.828$ & $421.388$ & $4182.329$ \\
+ & $\log_{10} F_{2p}/\log_{10} U_p$ & $0.5064$ & $0.5027$ & $0.5004$ & $0.5001$ & $0.5000$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{remark}[Contrast with qualitative multi-base Subspace-Theorem bounds]
+Using the Subspace Theorem, Corvaja and Zannier~\cite{CorvajaZannier2005} and Zannier~\cite{Zannier2012} (see also Stewart~\cite{Stewart2013} for primitive divisors of Lucas numbers) deduced qualitative divergence of multiplicative subgroup sizes $\lim_{q \to \infty} |\langle \alpha_1, \dots, \alpha_r \bmod q \rangle| / (\log q)^r = \infty$ for multiplicatively independent units $\alpha_1, \dots, \alpha_r$. Theorem~\ref{thm:lucas-dichotomy}(b) shows that when only a single quadratic unit generator $\alpha/\beta = \varphi^8$ is present and the target is a homogeneous sparse sum of fixed weight $w = 4$, one can match a $2p$-th Fibonacci divisor inside $U_p(7,1)$ without collapsing to zero, whereas passing to $|Q_L| \ge 2$ restores the $\ell$-adic valuation asymmetry needed for an effective subexponential bound.
+\end{remark}
+
+% ============================================================================
+\section{Applications to Generalized Repunit Divisors}\label{sec:repunits}
+% ============================================================================
+
+We now specialize Theorem~\ref{thm:moving-univariate}(b) to decimal repunits $R_{10}(p) \defeq (10^p - 1)/9$ and derive explicit, unconditional divisor exclusion bounds.
+
+\begin{corollary}[Decimal repunit arbitrary-weight collision bound]\label{cor:repunit-base10}
+Let $p$ be a prime, $w \ge 2$, $H \ge 1$, $0 \le u_0 < u_1 < \dots < u_{w-1} < p$, and let $c_0, \dots, c_{w-1} \in \mathbb{Z} \setminus \{0\}$ be arbitrary nonzero integers (possibly divisible by $5$) with $|c_j| \le H$. Define $H_0^{(10,5)} \defeq H$ and $H_{k+1}^{(10,5)} \defeq H_k^{(10,5)} 10^{\lfloor \log_5 H_k^{(10,5)} \rfloor} + H_k^{(10,5)}$. Whenever $(10^p - 1) \nmid \sum_{j=0}^{w-1} c_j 10^{u_j}$,
+\[
+  \gcd\Bigl(\sum_{j=0}^{w-1} c_j 10^{u_j},\, \frac{10^p - 1}{9}\Bigr) \le \bigl(w H_{w-1}^{(10,5)}\bigr)^{B_{w-1}(p)} 10^{2 B_{w-1}(p)},
+\]
+where $H_{w-1}^{(10,5)} \le (2H)^{\gamma_{10}^{w-1}}$ with $\gamma_{10} \defeq 1 + \frac{\log 10}{\log 5} \approx 2.430676$.
+\end{corollary}
+
+\begin{proof}
+Since $10 \equiv 1 \pmod 9$, we have $R_{10}(p) = (10^p - 1)/9 \in \mathbb{Z}$ and $R_{10}(p) \mid (10^p - 1)$, whence
+\[
+  \gcd\Bigl(\sum_{j=0}^{w-1} c_j 10^{u_j},\, R_{10}(p)\Bigr) \le \gcd\Bigl(\sum_{j=0}^{w-1} c_j 10^{u_j},\, 10^p - 1\Bigr).
+\]
+Moreover, $\ell = 5$ is prime with $v_5(10) = 1$. Applying Theorem~\ref{thm:moving-univariate}(b) with $a = 10$ and $\ell = 5$ immediately yields the claimed bound.
+\end{proof}
+
+\begin{corollary}[Explicit divisor exclusion threshold]\label{cor:repunit-threshold}
+Fix integers $K \ge 1$, $w \ge 2$, and $H \ge 1$, and set $\kappa_{10} \defeq \log_{10}(w H_{w-1}^{(10,5)}) + 2$. Let $P_0(K, w, H)$ be the smallest prime threshold satisfying
+\[
+  P_0(K, w, H) > \bigl(K(\kappa_{10} + 1)\bigr)^w.
+\]
+Then for every prime $p \ge P_0(K, w, H)$ and every integer $q \ge 1$ dividing $R_{10}(p)$ with $q^K \ge R_{10}(p)$, $q$ cannot be represented in the form $q = \sum_{j=0}^{w-1} c_j 10^{u_j}$ with $0 \le u_0 < \dots < u_{w-1} < p$ and $1 \le |c_j| \le H$.
+\end{corollary}
+
+\begin{proof}
+Suppose $q \mid R_{10}(p)$ satisfies $q^K \ge R_{10}(p)$ and $q = \sum_{j=0}^{w-1} c_j 10^{u_j}$ with $1 \le |c_j| \le H$ and $0 \le u_0 < \dots < u_{w-1} < p$. Since $1 \le q \le R_{10}(p) < 10^p - 1$ (for $p \ge 2$), we certainly have $(10^p - 1) \nmid q$. By Corollary~\ref{cor:repunit-base10} and Lemma~\ref{lem:dirichlet-spec}(c),
+\[
+  q = \gcd(q, R_{10}(p)) \le 10^{\kappa_{10} B_{w-1}(p)} \le 10^{\kappa_{10} p^{1 - 1/w}}.
+\]
+On the other hand, $R_{10}(p) = (10^p - 1)/9 > 10^{p-1}$, so $q \ge R_{10}(p)^{1/K} > 10^{(p-1)/K}$. Comparing base-$10$ logarithms gives $\frac{p-1}{K} < \kappa_{10} p^{1 - 1/w}$. Dividing by $p^{1-1/w}$ and using $p^{1-1/w} \ge 1$ (since $p \ge 2$) together with $K \ge 1$, we obtain
+\[
+  p^{1/w} < K \kappa_{10} + \frac{1}{p^{1 - 1/w}} \le K \kappa_{10} + 1 \le K(\kappa_{10} + 1),
+\]
+contradicting $p \ge P_0(K, w, H) > (K(\kappa_{10} + 1))^w$.
+\end{proof}
+
+\begin{remark}[The linear Hamming-weight entropy barrier]
+While Corollary~\ref{cor:repunit-threshold} rules out all large divisors $q \ge R_{10}(p)^{1/K}$ of fixed or slowly growing decimal weight $w \le c\sqrt{\log p}$ beyond an explicit threshold $P_0(K,w,H)$ (complementing deterministic primality criteria~\cite{AdlemanPomeranceRumely1983,KonyaginPomerance1997} and upper-bound sieve methods~\cite{Zhang2026RNKS}), a generic balanced semiprime factor $q \approx 10^{p/2}$ has base-$10$ Hamming weight $w \approx \frac{9}{20} p$. Bridging from $w \le c\sqrt{\log p}$ to linear weight $w \asymp p$ encounters a fundamental combinatorial entropy obstruction, since the set of all integers below $10^p$ of linear weight spans exponentially many residue classes modulo $R_{10}(p)$.
+
+In accordance with our epistemic conventions, we reiterate explicitly that the infinitude of decimal or generalized repunit primes remains an open problem, and neither Corollary~\ref{cor:repunit-base10} nor Corollary~\ref{cor:repunit-threshold} constitutes a proof of the Repunit Prime Conjecture. Likewise, effective bounds for two multiplicatively independent bases $\gcd(a^n - 1, b^n - 1)$ remain open.
+\end{remark}
+
+% ============================================================================
+\section{Mechanized Verification Architecture in Lean 4}\label{sec:lean}
+% ============================================================================
+
+The entire mathematical theory presented in Sections~\ref{sec:circulant}--\ref{sec:repunits} has been formalized in Lean~4 (\texttt{v4.36.0}) using \texttt{Mathlib v4.36.0}~\cite{Mathlib2020} inside the self-contained 4,412-line module \TCRCore. To ensure zero-trust verifiability, the library imports only standard \texttt{Mathlib.*} modules, invokes zero \texttt{sorry}, zero custom \texttt{axiom} declarations, zero \texttt{native\_decide} shortcuts, and zero external \texttt{Prop} assumptions.
+
+The formalization is organized into five clean layers:
+\begin{enumerate}
+  \item \textbf{Layer 1 (Modular Dirichlet approximation):} Defines \texttt{dirichletBound} via \texttt{Nat.find} and proves its arithmetic specification, real-power bridge, and finite pigeonhole theorem on \texttt{Fin (B + 1) $\times$ (Fin d $\to$ Fin (B + 1)) $\to$ (Fin d $\to$ ZMod p)}.
+  \item \textbf{Layer 2 ($a$-Circulant resultant matrix):} Defines \texttt{cyclicResultantMatrix} over \texttt{Matrix (Fin D) (Fin D) $\mathbb{Z}$} and proves adjugate divisibility, unique $\ell$-adic cyclic-shift non-vanishing via \texttt{padicValInt}, and fractional-power weighted column $L^1$-bounds.
+  \item \textbf{Layer 3 (Carry-merge induction and Theorems~\ref{thm:moving-univariate}--\ref{thm:multivariate-toric}):} Formalizes the height sequence \texttt{carry\allowbreak Merge\allowbreak Height}, its double-exponential closed-form bound, finite strong induction for collision elimination modulo $a^p - 1$, and all four core subexponential GCD theorems.
+  \item \textbf{Layer 4 (Sharpness and Theorem~\ref{thm:lucas-dichotomy}):} Proves the perfect-power and composite-exponent counterexamples, constructs the quadratic order ring \texttt{QuadRing P\_L Q\_L} with multiplicative norm \texttt{quadNorm\_mul}, implements finite Hensel lifting modulo $\ell^N$ and complex double-embedding bounds for Theorem~\ref{thm:lucas-dichotomy}(a), and establishes the exact Fibonacci $F_{2p}$ breakdown at $(P_L, Q_L) = (7, 1)$ for Theorem~\ref{thm:lucas-dichotomy}(b).
+  \item \textbf{Layer 5 (Base-$10$ repunit specialization):} Specializes Theorem~\ref{thm:moving-univariate}(b) to $a = 10$, $\ell = 5$ in Corollary~\ref{cor:repunit-base10}.
+\end{enumerate}
+
+Table~\ref{tab:lean-mapping} lists all 18 public declarations in \TCRLib\ alongside their corresponding paper statements and unconditional verification status.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact bijection between paper results and the 18 unconditionally formalized public theorems in \TCRCore\ (Lean~\texttt{v4.36.0}, zero custom axioms).}
+\label{tab:lean-mapping}
+\vspace{4pt}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}ll>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Paper Reference} & \textbf{Layer / Status} & \textbf{Lean 4 Declaration} \\
+\midrule
+Lemma~\ref{lem:dirichlet-spec}(a)--(b) & Layer 1 (Unconditional) & \texttt{dirichletBound\ub spec} \\
+Lemma~\ref{lem:dirichlet-spec}(c) & Layer 1 (Unconditional) & \texttt{dirichletBound\ub le\ub rpow} \\
+Proposition~\ref{prop:simul-mod-approx} & Layer 1 (Unconditional) & \texttt{exists\ub simultaneous\ub mod\ub approx} \\
+Lemma~\ref{lem:adjugate-dvd} & Layer 2 (Unconditional) & \texttt{cyclicResultantMatrix\ub dvd\ub det} \\
+Proposition~\ref{prop:padic-nonzero} & Layer 2 (Unconditional) & \texttt{cyclicResultantMatrix\ub det\ub ne\ub zero\ub of\ub unique\ub padic\ub min} \\
+Proposition~\ref{prop:det-bound} & Layer 2 (Unconditional) & \texttt{cyclicResultantMatrix\ub det\ub natAbs\ub bound} \\
+Lemma~\ref{lem:carry-height} & Layer 3 (Unconditional) & \texttt{carryMergeHeight\ub le\ub rpow} \\
+Proposition~\ref{prop:carry-merge} & Layer 3 (Unconditional) & \texttt{exists\ub collision\ub free\ub carry\ub merge} \\
+Theorem~\ref{thm:box-toric} & Layer 3 (Unconditional) & \texttt{toric\ub box\ub coprime\ub gcd\ub bound} \\
+Theorem~\ref{thm:multivariate-toric} & Layer 3 (Unconditional) & \texttt{multivariate\ub toric\ub gcd\ub bound} \\
+Theorem~\ref{thm:moving-univariate}(a) & Layer 3 (Unconditional) & \texttt{moving\ub exp\ub poly\ub gcd\ub bound\ub coprime} \\
+Theorem~\ref{thm:moving-univariate}(b) & Layer 3 (Unconditional) & \texttt{moving\ub exp\ub poly\ub gcd\ub bound\ub general} \\
+Proposition~\ref{prop:sharpness}(a) & Layer 4 (Unconditional) & \texttt{perfect\ub power\ub base\ub binomial\ub exponential\ub gcd} \\
+Proposition~\ref{prop:sharpness}(b) & Layer 4 (Unconditional) & \texttt{composite\ub exponent\ub binomial\ub exponential\ub gcd} \\
+Section~\ref{subsec:quad-ring} & Layer 4 (Unconditional) & \texttt{quadNorm\ub mul} \\
+Theorem~\ref{thm:lucas-dichotomy}(a) & Layer 4 (Unconditional) & \texttt{quadratic\ub lucas\ub nonunit\ub homog\ub gcd\ub bound} \\
+Theorem~\ref{thm:lucas-dichotomy}(b) & Layer 4 (Unconditional) & \texttt{quadratic\ub lucas\ub unit\ub torus\ub exponential\ub breakdown} \\
+Corollary~\ref{cor:repunit-base10} & Layer 5 (Unconditional) & \texttt{base\ub ten\ub repunit\ub eliminates\ub arbitrary\ub weight\ub collisions} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Reproducibility and Code Availability.}
+A standalone companion repository containing \TCRCore, \texttt{lakefile.lean}, \texttt{lean-toolchain}, and the zero-trust axiom audit script \texttt{scripts/AxiomAudit.lean} can be built and audited locally with:
+\begin{verbatim}
+lake exe cache get
+lake build
+lake env lean scripts/AxiomAudit.lean
+\end{verbatim}
+The complete Lean~4 source code, axiom audit script, and \LaTeX\ manuscript source are publicly available in the directory \emph{Effective Subexponential Toric and Exponential-Polynomial GCD Bounds} of the repository:
+\begin{center}
+  \url{\GithubRepoURL}
+\end{center}
+
+\paragraph{Acknowledgements.}
+The author thanks the \texttt{mathlib4} community for developing and maintaining the number-theoretic, linear-algebraic, and $p$-adic valuation infrastructure in \texttt{Mathlib v4.36.0} upon which the mechanized companion library is built.
+
+% ============================================================================
+% BIBLIOGRAPHY (Exact 19 pre-verified references)
+% ============================================================================
+\begin{thebibliography}{99}
+
+\bibitem{AdlemanPomeranceRumely1983}
+L. M. Adleman, C. Pomerance, and R. S. Rumely, \emph{On distinguishing prime numbers from composite numbers}, Ann. of Math. (2) \textbf{117} (1983), no. 1, 173--206.
+
+\bibitem{BarroeroCapuanoMeraiOstafeSha2022}
+F. Barroero, L. Capuano, L. M\'erai, A. Ostafe, and M. Sha, \emph{Multiplicative dependence and isolation of algebraic numbers}, Int. Math. Res. Not. IMRN (2022), no. 21, 16758--16786.
+
+\bibitem{BostGilletSoule1994}
+J.-B. Bost, H. Gillet, and C. Soul\'e, \emph{Heights of projective varieties and positive Green forms}, J. Amer. Math. Soc. \textbf{7} (1994), no. 4, 903--1027.
+
+\bibitem{BugeaudCorvajaZannier2003}
+Y. Bugeaud, P. Corvaja, and U. Zannier, \emph{An upper bound for the G.C.D. of $a^n - 1$ and $b^n - 1$}, Math. Z. \textbf{243} (2003), no. 1, 79--84.
+
+\bibitem{CampagnaDill2026}
+F. Campagna and G. A. Dill, \emph{Arithmetic unlikely intersections in powers of the multiplicative group}, preprint (with an appendix joint with R. Wilms), 2026, arXiv:2607.15741.
+
+\bibitem{CorvajaZannier2002Compos}
+P. Corvaja and U. Zannier, \emph{Some new applications of the subspace theorem}, Compos. Math. \textbf{131} (2002), no. 3, 319--340.
+
+\bibitem{CorvajaZannier2002Invent}
+P. Corvaja and U. Zannier, \emph{Finiteness of integral values for the ratio of two linear recurrences}, Invent. Math. \textbf{149} (2002), no. 2, 431--451.
+
+\bibitem{CorvajaZannier2005}
+P. Corvaja and U. Zannier, \emph{A lower bound for the height of a rational function at $S$-unit points}, Monatsh. Math. \textbf{144} (2005), no. 3, 203--224.
+
+\bibitem{EvertseSchlickewei2002}
+J.-H. Evertse and H. P. Schlickewei, \emph{A quantitative version of the absolute subspace theorem}, J. Reine Angew. Math. \textbf{548} (2002), 21--127.
+
+\bibitem{GrieveWang2021}
+N. Grieve and J. T.-Y. Wang, \emph{Greatest common divisors with moving targets and consequences for linear recurrence sequences}, Trans. Amer. Math. Soc. \textbf{374} (2021), no. 7, 4809--4826.
+
+\bibitem{KonyaginPomerance1997}
+S. Konyagin and C. Pomerance, \emph{On primes recognizable in deterministic polynomial time}, in \emph{The Mathematics of Paul Erd{\H{o}}s, I}, Algorithms Combin., vol. 13, Springer-Verlag, Berlin, 1997, pp. 176--198.
+
+\bibitem{Levin2019}
+A. Levin, \emph{Greatest common divisors and Vojta's conjecture for blowups of algebraic tori}, Invent. Math. \textbf{215} (2019), no. 2, 493--533.
+
+\bibitem{Mathlib2020}
+The mathlib Community, \emph{The Lean mathematical library}, in \emph{Proceedings of the 9th ACM SIGPLAN International Conference on Certified Programs and Proofs (CPP 2020)}, Assoc. Comput. Mach., New York, 2020, pp. 36--50.
+
+\bibitem{Schmidt1972}
+W. M. Schmidt, \emph{Norm form equations}, Ann. of Math. (2) \textbf{96} (1972), no. 3, 526--551.
+
+\bibitem{Schmidt1980}
+W. M. Schmidt, \emph{Diophantine Approximation}, Lecture Notes in Math., vol. 785, Springer-Verlag, Berlin--New York, 1980.
+
+\bibitem{Silverman2005}
+J. H. Silverman, \emph{Generalized greatest common divisors, divisibility sequences, and Vojta's conjecture for blowups}, Monatsh. Math. \textbf{145} (2005), no. 4, 333--350.
+
+\bibitem{Stewart2013}
+C. L. Stewart, \emph{On divisors of Lucas and Lehmer numbers}, Acta Math. \textbf{211} (2013), no. 2, 291--314.
+
+\bibitem{Zannier2012}
+U. Zannier, \emph{Some Problems of Unlikely Intersections in Arithmetic and Geometry}, Ann. of Math. Stud., no. 181, Princeton Univ. Press, Princeton, NJ, 2012, with appendices by D. Masser.
+
+\bibitem{Zhang2026RNKS}
+Y. Zhang, \emph{Rational-norm projected Kummer--Selberg upper-bound sieves and singular-series spike flattening on pre-cyclotomic shifted primes}, preprint and Lean 4 mechanized companion (\texttt{v4.36.0}), 2026, \url{https://github.com/XuJiuqingOfficial/math}.
+
+\end{thebibliography}
+
+\end{document}
