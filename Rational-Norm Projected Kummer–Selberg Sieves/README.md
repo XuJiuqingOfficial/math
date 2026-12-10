@@ -1,6 +1,5 @@
 # RationalNormKummerSieve — Lean 4 Formalization
 
-**Author:** Yanze Zhang (Shenzhen University · `LittleTina098@163.com`)  
 **Toolchain:** `leanprover/lean4:v4.36.0` · **Dependency:** `mathlib4 @ v4.36.0`  
 **Custom Axioms:** `0` · **`sorry` / `admit`:** `0`
 
@@ -18,13 +17,12 @@ All declarations depend exclusively on Lean's standard foundational axioms `{pro
 
 ### Directory Layout & Verification
 
-- [`RationalNormKummerSieve/Core.lean`](RationalNormKummerSieve/Core.lean) & [`RationalNormKummerSieve.lean`](RationalNormKummerSieve.lean) — Full Lean 4 formalization (1,635 lines).
+- [`RationalNormKummerSieve/Core.lean`](RationalNormKummerSieve/Core.lean) & [`RationalNormKummerSieve.lean`](RationalNormKummerSieve.lean) — Full Lean 4 formalization (1,633 lines).
 - [`scripts/AxiomAudit.lean`](scripts/AxiomAudit.lean) — `#print axioms` audit script for all 19 public theorems.
 - [`lakefile.lean`](lakefile.lean) & [`lean-toolchain`](lean-toolchain) — Lake build configuration pinned to `v4.36.0`.
 
 ```bash
-git clone https://github.com/XuJiuqingOfficial/math.git
-cd "math/Rational-Norm Projected Kummer–Selberg Sieves"
+cd "Rational-Norm Projected Kummer–Selberg Sieves"
 
 lake exe cache get
 lake build

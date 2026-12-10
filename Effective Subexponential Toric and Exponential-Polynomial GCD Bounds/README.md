@@ -1,6 +1,5 @@
 # ToricCyclicResultantGcd — Lean 4 Formalization
 
-**Author:** Yanze Zhang (Shenzhen University · `LittleTina098@163.com`)  
 **Toolchain:** `leanprover/lean4:v4.36.0` · **Dependency:** `mathlib4 @ v4.36.0`  
 **Custom Axioms:** `0` · **External `Prop` Hypotheses:** `0` · **`sorry` / `admit`:** `0`
 
@@ -23,13 +22,12 @@ Every declaration compiles unconditionally from Lean's three standard foundation
 
 ### Directory Layout & Verification
 
-- [`ToricCyclicResultantGcd/Core.lean`](ToricCyclicResultantGcd/Core.lean) & [`ToricCyclicResultantGcd.lean`](ToricCyclicResultantGcd.lean) — Full Lean 4 formalization (4,412 lines).
+- [`ToricCyclicResultantGcd/Core.lean`](ToricCyclicResultantGcd/Core.lean) & [`ToricCyclicResultantGcd.lean`](ToricCyclicResultantGcd.lean) — Full Lean 4 formalization (4,415 lines).
 - [`scripts/AxiomAudit.lean`](scripts/AxiomAudit.lean) — `#print axioms` audit script for all 18 public theorems.
 - [`lakefile.lean`](lakefile.lean) & [`lean-toolchain`](lean-toolchain) — Lake build configuration pinned to `v4.36.0`.
 
 ```bash
-git clone https://github.com/XuJiuqingOfficial/math.git
-cd "math/Effective Subexponential Toric and Exponential-Polynomial GCD Bounds"
+cd "Effective Subexponential Toric and Exponential-Polynomial GCD Bounds"
 
 lake exe cache get
 lake build
