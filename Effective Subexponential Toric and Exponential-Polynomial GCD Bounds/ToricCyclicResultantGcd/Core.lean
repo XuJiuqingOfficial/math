@@ -17,23 +17,28 @@ import Mathlib.Analysis.Complex.Basic
 import Mathlib.Basic.Complex.Basic
 
 /-!
-# ToricCyclicResultantGcd
+# ToricCyclicResultantGcd.Core
 
-`R3-03 + R3-05` 环面循环结式与移动稀疏指数多项式 GCD 上界定理模块（含五层全部公开定义与定理，
-零 `sorry`、零自定义 `axiom`、零 `native_decide`，顶层仅导入 `Mathlib.*` 子模块）：
+Standalone mechanized Lean 4.36.0 + Mathlib v4.36.0 library establishing effective subexponential
+greatest common divisor upper bounds for moving exponential polynomials, box-supported toric sums,
+multivariate polynomial evaluations on toric orbits, and non-unit quadratic Lucas sequences
+(zero `sorry`, zero custom `axiom`, zero `native_decide`, zero external `Prop` hypotheses):
 
-1. **Layer 1**：联立模有理逼近抽屉边界 `dirichletBound` 及其分数次幂上界 `dirichletBound_le_rpow`
-   与 `exists_simultaneous_mod_approx`；
-2. **Layer 2**：`a`-循环结式矩阵 `cyclicResultantMatrix`、伴随矩阵整除引理
-   `cyclicResultantMatrix_dvd_det`、`padicValInt` 唯一循环置换非零锁与加权 Hadamard 行列式上界；
-3. **Layer 3**：进位碰撞合并高度 `carryMergeHeight`、无碰撞合并存在性定理
-   `exists_collision_free_carry_merge`、互素/一般多元环面盒 GCD 界（Theorem 2 / 3）及
-   移动指数多项式 GCD 上界（Theorem 1(1) / 1(2)）；
-4. **Layer 4**：完全幂底数与合数指数反例（Theorem 1(4a) / 1(4b)）、二次整环 `QuadRing`
-   及范数 `quadNorm`、非单位 Lucas 序列次指数 GCD 上界（Theorem 4(1)）与 `P_L = 7, Q_L = 1`
-   单位环面指数失效下界构造（Theorem 4(2)）；
-5. **Layer 5**：十进制全1数 `(10^p - 1) / 9` 无条件消除任意权重进位碰撞的推论
-   `base_ten_repunit_eliminates_arbitrary_weight_collisions`。
+1. **Layer 1**: Simultaneous modular Dirichlet pigeonhole approximation (`dirichletBound`,
+   `dirichletBound_spec`, `dirichletBound_le_rpow`, `exists_simultaneous_mod_approx`);
+2. **Layer 2**: `D × D` integer `a`-circulant resultant matrix (`cyclicResultantMatrix`,
+   `cyclicResultantMatrix_dvd_det`, `cyclicResultantMatrix_det_ne_zero_of_unique_padic_min`,
+   `cyclicResultantMatrix_det_natAbs_bound`);
+3. **Layer 3**: Finite `ℓ`-adic valuation-collision carry-merging induction (`carryMergeHeight`,
+   `carryMergeHeight_le_rpow`, `exists_collision_free_carry_merge`) and effective subexponential
+   GCD bounds (`toric_box_coprime_gcd_bound`, `multivariate_toric_gcd_bound`,
+   `moving_exp_poly_gcd_bound_coprime`, `moving_exp_poly_gcd_bound_general`);
+4. **Layer 4**: Perfect-power base and composite-exponent sharpness counterexamples
+   (`perfect_power_base_binomial_exponential_gcd`, `composite_exponent_binomial_exponential_gcd`)
+   and quadratic Lucas sequence dichotomy over `QuadRing P_L Q_L` (`quadNorm_mul`,
+   `quadratic_lucas_nonunit_homog_gcd_bound`, `quadratic_lucas_unit_torus_exponential_breakdown`);
+5. **Layer 5**: Base-10 repunit `(10^p - 1) / 9` specialization bounding arbitrary-weight
+   exponential collisions (`base_ten_repunit_eliminates_arbitrary_weight_collisions`).
 -/
 
 namespace ToricCyclicResultantGcd

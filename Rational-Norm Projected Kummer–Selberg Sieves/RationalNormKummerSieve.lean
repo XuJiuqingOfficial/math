@@ -8,9 +8,9 @@ import RationalNormKummerSieve.Core
 /-!
 # RationalNormKummerSieve — Top-Level Library Entry
 
-Mechanized Lean 4 (v4.36.0 + Mathlib v4.36.0) companion library for:
-*Rational-Norm Projected Kummer–Selberg Upper-Bound Sieves and Singular-Series Spike Flattening
-on Pre-Cyclotomic Shifted Primes*.
+Standalone Lean 4 (`v4.36.0` + `Mathlib v4.36.0`) formalization library for extremal
+level-truncated Selberg `Λ²`-sieve bounds, local stem-field root dichotomies, rational-norm
+Kummer–Selberg exchange inequalities, and odd-prime singular-series spike flattening.
 
 Import `RationalNormKummerSieve` to access all five layers (19 public theorems) under the
 `RationalNormKummerSieve` namespace. Run `lake env lean scripts/AxiomAudit.lean` to verify
